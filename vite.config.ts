@@ -24,8 +24,9 @@ function cspPlugin(supabaseUrl: string | undefined): Plugin {
       order: 'post',
       handler(html) {
         // El script del tema va escrito en el index.html: se permite solo ese, por su huella
+        // El navegador pasa los saltos CRLF a LF antes de calcular la huella (index.html con CRLF en Windows)
         const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
-          (m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`,
+          (m) => `'sha256-${createHash('sha256').update(m[1].replace(/\r\n?/g, '\n')).digest('base64')}'`,
         )
         const csp = [
           "default-src 'self'",

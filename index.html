@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es-CL">
+  <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Oy0X0yTxJG6pP0oTWLe62oHhoDEBNPQ7X/FoN8BW/FE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://sohksmenmpnqfdruufdb.supabase.co wss://sohksmenmpnqfdruufdb.supabase.co; media-src 'self' blob:; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Sistema de caja e inventario para minimarkets: ventas con lector de código de barras, stock crítico, gastos y Excel." />
+    <meta name="theme-color" content="#047857" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <!-- iPhone: ícono y nombre al "Agregar a pantalla de inicio" -->
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Caja" />
+    <title>Caja Minimarket</title>
+    <script>
+      // Aplica tema y tamaño de letra antes de pintar (evita el parpadeo)
+      try {
+        var t = localStorage.getItem('mm-pos:theme')
+        if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        if (t === 'dark') document.documentElement.classList.add('dark')
+        if (localStorage.getItem('mm-pos:textSize') === 'grande') document.documentElement.classList.add('text-grande')
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="./assets/index-C8t0CPpa.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/utils-BLnCX6Fi.js">
+    <link rel="modulepreload" crossorigin href="./assets/primitives-BL8pQuOg.js">
+    <link rel="modulepreload" crossorigin href="./assets/stock-B8DwKhCi.js">
+    <link rel="modulepreload" crossorigin href="./assets/AppStore-DfH3oxcw.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-DNvWEaJD.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

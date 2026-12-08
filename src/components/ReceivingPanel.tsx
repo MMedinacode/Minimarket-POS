@@ -6,9 +6,12 @@ import { Badge, Button, Card } from './ui/primitives'
 
 const CameraScanner = lazy(() => import('./CameraScanner'))
 
+/** Lo que suele traer una caja cerrada de proveedor */
+const OPCIONES = [1, 6, 12, 24]
+
 /**
  * "Llegó mercadería": mientras está abierto, cada código escaneado (pistola
- * o cámara) suma 1 al stock de ese producto.
+ * o cámara) suma al stock lo elegido en "Cada escaneo suma" (1, o una caja de 6, 12 o 24).
  */
 export function ReceivingPanel({
   units,
@@ -17,6 +20,8 @@ export function ReceivingPanel({
   onUndo,
   onClose,
   paused,
+  perScan,
+  onPerScan,
 }: {
   units: number
   items: { id: string; qty: number; product: Product }[]
@@ -25,6 +30,9 @@ export function ReceivingPanel({
   onClose: () => void
   /** Hay un formulario abierto encima: se apaga la cámara */
   paused: boolean
+  /** Cuánto suma cada escaneo */
+  perScan: number
+  onPerScan: (n: number) => void
 }) {
   const [camera, setCamera] = useState(false)
   return (
@@ -36,10 +44,18 @@ export function ReceivingPanel({
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-bold">Llegó mercadería</h2>
           <p className="text-muted">
-            Escanea cada producto que llegó: <strong className="text-fg">cada escaneo suma 1</strong>. Si un producto no existe, se abre
-            el formulario para agregarlo.
+            Escanea cada producto que llegó: <strong className="text-fg">cada escaneo suma {perScan}</strong>. Si un producto no
+            existe, se abre el formulario para agregarlo.
           </p>
         </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 px-4 pb-3 sm:px-5" role="group" aria-label="Cada escaneo suma">
+        <span className="font-semibold">Cada escaneo suma:</span>
+        {OPCIONES.map((n) => (
+          <Button key={n} variant={perScan === n ? 'primary' : 'outline'} aria-pressed={perScan === n} onClick={() => onPerScan(n)}>
+            {n === 1 ? '1' : `${n} (caja)`}
+          </Button>
+        ))}
       </div>
       <div className="flex flex-wrap gap-2 px-4 pb-4 sm:px-5">
         <Button variant={camera ? 'primary' : 'outline'} onClick={() => setCamera((c) => !c)}>

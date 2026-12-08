@@ -51,6 +51,8 @@ export default function Inventory({ params }: { params: URLSearchParams }) {
   // "Llegó mercadería": cada escaneo suma 1 al stock
   const [receiving, setReceiving] = useState(false)
   const [received, setReceived] = useState<{ id: string; qty: number }[]>([])
+  const [scans, setScans] = useState<{ id: string; qty: number }[]>([])
+  const [perScan, setPerScan] = useState(1)
 
   // Atajos desde Inicio: #/productos?recibir=1 · ?nuevo=1 · ?filtro=acabando
   const handled = useRef('')
@@ -79,16 +81,23 @@ export default function Inventory({ params }: { params: URLSearchParams }) {
       setAdjusting(p) // a granel hay que decir cuántos kilos llegaron
       return
     }
-    actions.adjustStock(p.id, 'add', 1)
+    actions.adjustStock(p.id, 'add', perScan)
     beepOk()
-    setReceived((list) => [{ id: p.id, qty: (list.find((r) => r.id === p.id)?.qty ?? 0) + 1 }, ...list.filter((r) => r.id !== p.id)])
+    setScans((s) => [...s, { id: p.id, qty: perScan }])
+    setReceived((list) => [{ id: p.id, qty: (list.find((r) => r.id === p.id)?.qty ?? 0) + perScan }, ...list.filter((r) => r.id !== p.id)])
   }
 
+  // Deshace el último escaneo completo (si sumó una caja de 12, resta 12)
   const undoLast = () => {
-    const last = received[0]
+    const last = scans[scans.length - 1]
     if (!last) return
-    actions.adjustStock(last.id, 'remove', 1)
-    setReceived((list) => (last.qty > 1 ? [{ ...last, qty: last.qty - 1 }, ...list.slice(1)] : list.slice(1)))
+    actions.adjustStock(last.id, 'remove', last.qty)
+    setScans((s) => s.slice(0, -1))
+    setReceived((list) =>
+      list
+        .map((r) => (r.id === last.id ? { ...r, qty: r.qty - last.qty } : r))
+        .filter((r) => r.qty > 0),
+    )
   }
 
   // Escanear aquí: en "llegó mercadería" suma 1; si no, abre el producto (o lo crea)
@@ -168,10 +177,14 @@ export default function Inventory({ params }: { params: URLSearchParams }) {
           items={receivedItems}
           onScan={receive}
           onUndo={undoLast}
+          perScan={perScan}
+          onPerScan={setPerScan}
           onClose={() => {
             setReceiving(false)
             if (receivedUnits) toast.success(`Listo: se sumaron ${receivedUnits} ${receivedUnits === 1 ? 'unidad' : 'unidades'} al stock`)
             setReceived([])
+            setScans([])
+            setPerScan(1) // la próxima vez parte de nuevo sumando de a 1
           }}
           paused={modalOpen}
         />

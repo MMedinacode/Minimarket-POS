@@ -1,6 +1,7 @@
-import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Camera, ChevronDown, Sparkles, Trash2, TrendingUp } from 'lucide-react'
 import { allCategories, inferCategory } from '../lib/categories'
+import { BOOKS_CATEGORY, bookName, isIsbnCode, lookupBook } from '../lib/books'
 import { nextInternalCode } from '../lib/ean13'
 import { beepOk } from '../lib/sound'
 import { getStockInfo, suggestRotation } from '../lib/stock'
@@ -55,6 +56,38 @@ function ProductFormInner({ onClose, product, initialBarcode, onSaved }: Props) 
   const [scanning, setScanning] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+
+  // Libros: con un ISBN (978/979) se propone el título; solo si el nombre está vacío o sigue siendo el propuesto
+  const [bookStatus, setBookStatus] = useState<'buscando' | 'listo' | 'no' | null>(null)
+  const autoName = useRef<string | null>(null)
+  const nameRef = useRef(name)
+  nameRef.current = name
+  const touchedRef = useRef(categoryTouched)
+  touchedRef.current = categoryTouched
+  useEffect(() => {
+    const code = barcode.trim()
+    if (editing || !isIsbnCode(code)) {
+      setBookStatus(null)
+      return
+    }
+    const ctrl = new AbortController()
+    setBookStatus('buscando')
+    void lookupBook(code, { signal: ctrl.signal }).then((book) => {
+      if (ctrl.signal.aborted) return
+      if (!book) return setBookStatus('no')
+      const current = nameRef.current.trim()
+      if (!current || current === autoName.current) {
+        autoName.current = bookName(book)
+        setName(autoName.current)
+        setBookStatus('listo')
+      } else setBookStatus(null)
+      if (!touchedRef.current) {
+        setCategory(BOOKS_CATEGORY)
+        setCategoryTouched(true)
+      }
+    })
+    return () => ctrl.abort()
+  }, [barcode, editing])
 
   const categories = useMemo(() => allCategories(products.map((p) => p.category)), [products])
   const guess = useMemo(() => inferCategory(name), [name])
@@ -165,6 +198,13 @@ function ProductFormInner({ onClose, product, initialBarcode, onSaved }: Props) 
             aria-invalid={Boolean(errors.name)}
             className="h-12 text-base"
           />
+          {bookStatus && (
+            <p className="mt-1 text-sm text-subtle" role="status">
+              {bookStatus === 'buscando' && 'Buscando el título del libro…'}
+              {bookStatus === 'listo' && 'Título del libro puesto solo. Puedes cambiarlo.'}
+              {bookStatus === 'no' && 'No encontré este libro (o no hay internet). Escribe el nombre tú.'}
+            </p>
+          )}
         </Field>
 
         <Field label={unit === 'kg' ? '¿A cuánto vendes el kilo?' : '¿A cuánto lo vendes?'} htmlFor="pf-price" error={errors.price}>

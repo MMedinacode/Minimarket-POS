@@ -7,7 +7,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 /**
  * Política de seguridad (CSP) en el index.html publicado: la página solo ejecuta su propio
- * código y solo se conecta consigo misma y con Supabase. Si alguien lograra meter un script,
+ * código y solo se conecta consigo misma, con Supabase y con Open Library (títulos de libros por ISBN). Si alguien lograra meter un script,
  * el navegador lo bloquea. Solo al compilar (en desarrollo Vite usa scripts que no calzan).
  * Va como <meta> porque GitHub Pages no permite poner cabeceras.
  */
@@ -34,7 +34,7 @@ function cspPlugin(supabaseUrl: string | undefined): Plugin {
           "style-src 'self' 'unsafe-inline'", // los gráficos y el escáner ponen estilos en línea
           "img-src 'self' data: blob:",
           "font-src 'self' data:",
-          `connect-src 'self'${supabase}`,
+          `connect-src 'self'${supabase} https://openlibrary.org`,
           "media-src 'self' blob:",
           "worker-src 'self'",
           "object-src 'none'",

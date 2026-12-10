@@ -3,6 +3,7 @@
 // directo; excel-io.ts es quien lee y escribe los archivos .xlsx.
 import type { AppData, Expense, Product, Rotation, Sale, Settings, Unit } from '../types'
 import { activeSales, marginPct, salesByCategory, salesBySupplier, type ShareRow } from './analytics'
+import { BOOKS_CATEGORY, isIsbnCode } from './books'
 import { inferCategory, matchCategory } from './categories'
 import { STATUS_LABEL, buildVelocityMap, getStockInfo } from './stock'
 import { cleanSupplier } from './suppliers'
@@ -233,7 +234,8 @@ export function parseInventoryRows(aoa: unknown[][], knownCategories: readonly s
 
     let category = matchCategory(String(get(row, 'category') ?? ''), knownCategories)
     if (!category && name) {
-      category = inferCategory(name).category
+      // Un ISBN (a veces escrito con guiones) siempre es un libro, diga lo que diga el nombre
+      category = isIsbnCode(barcode.replace(/-/g, '')) ? BOOKS_CATEGORY : inferCategory(name).category
       warnings.push(`Categoría asignada automáticamente: ${category}`)
       keep.push('category')
     }

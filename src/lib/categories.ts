@@ -11,6 +11,7 @@ export const DEFAULT_CATEGORIES = [
   'Congelados',
   'Limpieza',
   'Higiene Personal',
+  'Libros',
   'Otros',
 ] as const
 

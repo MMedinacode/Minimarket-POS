@@ -3,6 +3,7 @@
 // directo; excel-io.ts es quien lee y escribe los archivos .xlsx.
 import type { AppData, Expense, Product, Rotation, Sale, Settings, Unit } from '../types'
 import { activeSales, marginPct, salesByCategory, salesBySupplier, type ShareRow } from './analytics'
+import { BOOKS_CATEGORY, isIsbnCode } from './books'
 import { inferCategory, matchCategory } from './categories'
 import { STATUS_LABEL, buildVelocityMap, getStockInfo } from './stock'
 import { cleanSupplier } from './suppliers'
@@ -132,7 +133,10 @@ function parseUnit(v: unknown): Unit | null {
 /** Códigos de barra: Excel los guarda como número y puede agregar ".0" o notación científica */
 function parseBarcode(v: unknown): string {
   if (typeof v === 'number') return Number.isInteger(v) ? v.toFixed(0) : String(v)
-  return String(v ?? '').trim().replace(/\s+/g, '')
+  const code = String(v ?? '').trim().replace(/\s+/g, '')
+  // El ISBN suele venir con guiones, pero la pistola lee solo los números
+  const isbn = code.replace(/-/g, '')
+  return isIsbnCode(isbn) ? isbn : code
 }
 
 /**
@@ -233,7 +237,8 @@ export function parseInventoryRows(aoa: unknown[][], knownCategories: readonly s
 
     let category = matchCategory(String(get(row, 'category') ?? ''), knownCategories)
     if (!category && name) {
-      category = inferCategory(name).category
+      // Un ISBN siempre es un libro, diga lo que diga el nombre
+      category = isIsbnCode(barcode) ? BOOKS_CATEGORY : inferCategory(name).category
       warnings.push(`Categoría asignada automáticamente: ${category}`)
       keep.push('category')
     }

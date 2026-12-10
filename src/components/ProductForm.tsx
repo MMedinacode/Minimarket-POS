@@ -62,8 +62,6 @@ function ProductFormInner({ onClose, product, initialBarcode, onSaved }: Props) 
   const autoName = useRef<string | null>(null)
   const nameRef = useRef(name)
   nameRef.current = name
-  const touchedRef = useRef(categoryTouched)
-  touchedRef.current = categoryTouched
   useEffect(() => {
     const code = barcode.trim()
     if (editing || !isIsbnCode(code)) {
@@ -81,19 +79,16 @@ function ProductFormInner({ onClose, product, initialBarcode, onSaved }: Props) 
         setName(autoName.current)
         setBookStatus('listo')
       } else setBookStatus(null)
-      if (!touchedRef.current) {
-        setCategory(BOOKS_CATEGORY)
-        setCategoryTouched(true)
-      }
     })
     return () => ctrl.abort()
   }, [barcode, editing])
 
   const categories = useMemo(() => allCategories(products.map((p) => p.category)), [products])
   const guess = useMemo(() => inferCategory(name), [name])
-  // Mientras no elija una categoría a mano, se sugiere según el nombre
-  const effectiveCategory = categoryTouched ? category : guess.score > 0 ? guess.category : category || 'Otros'
-  const isSuggested = !categoryTouched && guess.score > 0
+  // Mientras no elija una categoría a mano: un ISBN siempre es un libro (aunque no se encuentre el título); si no, según el nombre
+  const isBook = isIsbnCode(barcode.trim())
+  const effectiveCategory = categoryTouched ? category : isBook ? BOOKS_CATEGORY : guess.score > 0 ? guess.category : category || 'Otros'
+  const isSuggested = !categoryTouched && (isBook || guess.score > 0)
 
   const v = product ? (velocity.get(product.id) ?? 0) : 0
   const suggested = product && v > 0 ? suggestRotation(v) : null

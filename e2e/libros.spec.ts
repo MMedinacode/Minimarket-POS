@@ -32,7 +32,9 @@ test.describe('Libros por ISBN', () => {
     const form = await abrirFormulario(page) // helpers corta toda red externa
     await form.getByLabel('Código de barras').fill(ISBN)
     await expect(form.getByText(/No encontré este libro/)).toBeVisible()
-    await form.getByLabel('¿Cómo se llama?').fill('Mi libro')
+    // El código ya dice que es un libro: el nombre no lo cambia a otra categoría
+    await form.getByLabel('¿Cómo se llama?').fill('Como agua para chocolate')
+    await expect(form.getByLabel('Categoría')).toHaveValue('Libros')
     await form.getByLabel('¿A cuánto lo vendes?').fill('5000')
     await form.getByRole('button', { name: 'Guardar' }).click()
     await expect(form).toBeHidden()

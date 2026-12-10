@@ -133,7 +133,10 @@ function parseUnit(v: unknown): Unit | null {
 /** Códigos de barra: Excel los guarda como número y puede agregar ".0" o notación científica */
 function parseBarcode(v: unknown): string {
   if (typeof v === 'number') return Number.isInteger(v) ? v.toFixed(0) : String(v)
-  return String(v ?? '').trim().replace(/\s+/g, '')
+  const code = String(v ?? '').trim().replace(/\s+/g, '')
+  // El ISBN suele venir con guiones, pero la pistola lee solo los números
+  const isbn = code.replace(/-/g, '')
+  return isIsbnCode(isbn) ? isbn : code
 }
 
 /**
@@ -234,8 +237,8 @@ export function parseInventoryRows(aoa: unknown[][], knownCategories: readonly s
 
     let category = matchCategory(String(get(row, 'category') ?? ''), knownCategories)
     if (!category && name) {
-      // Un ISBN (a veces escrito con guiones) siempre es un libro, diga lo que diga el nombre
-      category = isIsbnCode(barcode.replace(/-/g, '')) ? BOOKS_CATEGORY : inferCategory(name).category
+      // Un ISBN siempre es un libro, diga lo que diga el nombre
+      category = isIsbnCode(barcode) ? BOOKS_CATEGORY : inferCategory(name).category
       warnings.push(`Categoría asignada automáticamente: ${category}`)
       keep.push('category')
     }

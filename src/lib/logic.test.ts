@@ -276,6 +276,18 @@ describe('Excel: importación', () => {
     const r = parseInventoryRows(aoa, known)
     expect(r.rows.map((x) => x.draft?.category)).toEqual(['Libros', 'Libros', 'Novelas', 'Bebidas'])
   })
+  it('guarda el ISBN sin guiones, como lo lee la pistola; los demás códigos quedan igual', () => {
+    const aoa = [
+      ['CodigoBarras', 'Nombre', 'PrecioVenta'],
+      ['978-956-12-2107-9', 'Subterra', 9990],
+      ['9789561221079', 'Subterra repetido', 9990],
+      ['AB-123', 'Cuaderno', 1500],
+      ['978-956-12-2107-0', 'ISBN mal escrito', 9990],
+    ]
+    const r = parseInventoryRows(aoa, known)
+    expect(r.rows.map((x) => x.preview.barcode)).toEqual(['9789561221079', '9789561221079', 'AB-123', '978-956-12-2107-0'])
+    expect(r.rows[1].errors.join()).toMatch(/repetido/)
+  })
   it('marca errores y omite filas inválidas', () => {
     const aoa = [
       ['CodigoBarras', 'Nombre', 'PrecioVenta'],

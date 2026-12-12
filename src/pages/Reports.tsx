@@ -27,6 +27,7 @@ import {
   dailySeries,
   inventoryValue,
   marginRows,
+  monthLosses,
   pctChange,
   periodTotals,
   soldWithoutCost,
@@ -135,6 +136,7 @@ export default function Reports() {
         <WeekdayCard days={days} />
         <PaymentCard range={range} />
       </div>
+      <LossesCard now={now} />
 
       {/* Lo demás */}
       <h2 className="pt-2 text-xl font-bold">Más detalles</h2>
@@ -334,6 +336,54 @@ function TopProductsCard({ range }: { range: Range }) {
               label: by === 'qty' ? `${formatQty(r.qty, r.unit)}${r.unit === 'un' ? ' un' : ''}` : formatCLP(r.revenue),
             }))}
           />
+        </div>
+      )}
+    </Card>
+  )
+}
+
+// ---------- Mermas del mes ----------
+
+function LossesCard({ now }: { now: Date }) {
+  const { adjustments } = useData()
+  const m = useMemo(() => monthLosses(adjustments ?? [], now), [adjustments, now])
+  const empty = !m.missing && !m.spoiled && !m.extra
+
+  return (
+    <Card>
+      <CardHeader
+        icon={<PackageX />}
+        title={m.missing ? `Este mes faltaron ${formatCLP(m.missing)}` : 'Este mes no faltó nada'}
+        subtitle="A precio de costo: lo que te costó a ti"
+      />
+      {empty ? (
+        <p className="p-4 text-muted sm:p-5">
+          Se anota cuando en Productos tocas «Cambiar cantidad» y eliges «Se perdieron o vencieron» o «Los conté y hay…».
+        </p>
+      ) : (
+        <div className="space-y-4 p-4 sm:p-5">
+          <ul className="space-y-1">
+            <li className="flex justify-between gap-3">
+              <span>No se sabe adónde se fue</span>
+              <span className={cn('tabular font-semibold', m.missing > 0 && 'text-danger-ink')}>{formatCLP(m.missing)}</span>
+            </li>
+            <li className="flex justify-between gap-3">
+              <span>Se vencieron o se rompieron</span>
+              <span className="tabular font-semibold">{formatCLP(m.spoiled)}</span>
+            </li>
+            {m.extra > 0 && (
+              <li className="flex justify-between gap-3">
+                <span>Al contar sobraron</span>
+                <span className="tabular font-semibold text-ok-ink">{formatCLP(m.extra)}</span>
+              </li>
+            )}
+          </ul>
+          {m.top.length > 0 && (
+            <div>
+              <p className="mb-2 font-semibold">Los que más faltaron</p>
+              <RankBars color={CHART.s2} items={m.top.map((r) => ({ id: r.productId, name: r.name, value: r.amount }))} />
+            </div>
+          )}
         </div>
       )}
     </Card>

@@ -21,8 +21,8 @@ todos los días. Por eso:
 
 ```bash
 npm run dev       # http://localhost:5173
-npm test          # 99 tests (incluye SQL real en PGlite, sin Docker)
-npm run test:e2e  # 32 pruebas de punta a punta con Playwright en Edge (sin descargar navegadores)
+npm test          # 116 tests (incluye SQL real en PGlite, sin Docker)
+npm run test:e2e  # 38 pruebas de punta a punta con Playwright en Edge (sin descargar navegadores)
 npm run test:e2e:build   # las mismas contra la versión compilada (con CSP), en .e2e-dist/
 npm run build     # tsc -b + vite build (+ service worker PWA)
 npm run deploy    # build + publica dist/ en la rama gh-pages
@@ -62,6 +62,11 @@ modo oscuro con clase `.dark`). Navegación por hash (`src/hooks/useHashRoute.ts
   velocidad de venta). `OrderModal` incluye los rojos y ofrece agregar los amarillos.
 - `src/lib/prices.ts` + `components/PriceRaiseModal.tsx` — "Subir precios" (Productos → Más opciones): % con
   redondeo hacia arriba; usa `updateProduct` con `{ price }` (no hay acción nueva) y "Deshacer" en el aviso.
+- Mermas («Este mes faltaron $X», en Reportes): `adjustStock` con `log` ({ id, date, reason }) anota en `AppData.adjustments`
+  (tabla `stock_adjustments`) la diferencia REAL del stock × costo. Motivos: `vencio`, `se_rompio`, `falta` (al sacar, obligatorio)
+  y `conteo` ("Los conté y hay…"). "Llegaron más", "Llegó mercadería" y su "Deshacer" van SIN `log`: no son pérdida. El
+  servidor anota con SU stock (dos cajas). `monthLosses` (`analytics.ts`): faltó = falta + conteos de menos; vencidos/rotos
+  aparte; lo que sobró al contar se muestra, no se resta. En celular se llega desde Editar producto (`onAdjust`).
 - `components/CashCountModal.tsx` — "Contar el cajón" en Caja: sencillo del inicio (pref local) + `expectedCash`;
   no guarda nada en los datos (`drawerDifference` en `analytics.ts`).
 - `ENTREGA.md` — lista paso a paso para instalar la caja en un negocio (para el dueño del proyecto).

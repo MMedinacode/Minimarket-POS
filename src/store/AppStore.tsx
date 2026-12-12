@@ -13,7 +13,7 @@ import { loadData, readPref, requestPersistentStorage, saveData, writePref } fro
 import { SyncEngine, type SyncSnapshot } from '../lib/sync/engine'
 import { appUrl, cloudEnabled, createCheckClient, getSupabase, IdbSyncStorage, SupabaseRemote } from '../lib/sync/supabase'
 import { lineTotal, uid } from '../lib/utils'
-import type { AppData, Expense, PaymentMethod, Product, Sale, SaleItem, Settings } from '../types'
+import type { AdjustReason, AppData, Expense, PaymentMethod, Product, Sale, SaleItem, Settings } from '../types'
 import { reducer, type Action, type ProductPatch, type StockAdjustMode } from './reducer'
 
 export type NewProduct = Omit<Product, 'id' | 'createdAt' | 'updatedAt'>
@@ -79,8 +79,10 @@ function createActions(dispatch: (a: Action) => void, dispatchMany: (list: Actio
     deleteProduct(id: string) {
       dispatch({ type: 'deleteProduct', id })
     },
-    adjustStock(id: string, mode: StockAdjustMode, qty: number) {
-      dispatch({ type: 'adjustStock', id, mode, qty })
+    /** Con motivo queda anotado (mermas); sin motivo no (ej. "Deshacer" al recibir mercadería) */
+    adjustStock(id: string, mode: StockAdjustMode, qty: number, reason?: AdjustReason) {
+      const log = reason && { id: uid(), date: new Date().toISOString(), reason }
+      dispatch({ type: 'adjustStock', id, mode, qty, ...(log && { log }) })
     },
     /** Importación "reemplazar todo" */
     setProducts(products: Product[]) {
@@ -253,6 +255,7 @@ function createCloudApi(deps: CloudDeps) {
         products: local.products,
         sales: local.sales,
         expenses: local.expenses,
+        adjustments: local.adjustments ?? [],
         settings: local.settings,
       })
     },

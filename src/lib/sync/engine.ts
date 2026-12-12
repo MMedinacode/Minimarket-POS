@@ -245,8 +245,8 @@ export class SyncEngine {
       first = false
       base = mergeChanges(base, res)
       more = false
-      for (const table of ['products', 'sales', 'expenses'] as const) {
-        const list = res[table]
+      for (const table of ['products', 'sales', 'expenses', 'adjustments'] as const) {
+        const list = res[table] ?? []
         rows += list.length
         if (list.length) cursors[table] = list[list.length - 1].updated_at
         if (list.length >= PAGE) more = true

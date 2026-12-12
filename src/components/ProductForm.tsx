@@ -25,6 +25,8 @@ interface Props {
   product?: Product | null
   initialBarcode?: string
   onSaved?: (p: Product) => void
+  /** Al editar: abre "Cambiar cantidad" (en celular no hay botón en la lista) */
+  onAdjust?: () => void
 }
 
 export function ProductForm(props: Props) {
@@ -33,7 +35,7 @@ export function ProductForm(props: Props) {
   return <ProductFormInner key={props.product?.id ?? props.initialBarcode ?? 'new'} {...props} />
 }
 
-function ProductFormInner({ onClose, product, initialBarcode, onSaved }: Props) {
+function ProductFormInner({ onClose, product, initialBarcode, onSaved, onAdjust }: Props) {
   const { products, settings } = useData()
   const { velocity } = useDerived()
   const actions = useActions()
@@ -231,6 +233,11 @@ function ProductFormInner({ onClose, product, initialBarcode, onSaved }: Props) 
 
         <Field label={unit === 'kg' ? '¿Cuántos kilos tienes?' : '¿Cuántos tienes?'} htmlFor="pf-stock" error={errors.stock}>
           <Input id="pf-stock" value={stock} onChange={(e) => setStock(e.target.value)} inputMode="decimal" placeholder="0" className="tabular h-12 text-lg" />
+          {product && onAdjust && (
+            <Button variant="outline" className="mt-2 w-full" onClick={onAdjust}>
+              ¿Se perdieron, vencieron o los contaste? Cambiar cantidad
+            </Button>
+          )}
         </Field>
         <Field label="Se vende por">
           <Segmented

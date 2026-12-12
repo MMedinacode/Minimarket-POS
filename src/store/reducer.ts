@@ -5,7 +5,7 @@
 // que se envía al servidor (ver supabase/schema.sql → apply_ops), y el
 // servidor la aplica con las mismas reglas. Por eso las acciones describen
 // lo que PASÓ ("se vendieron 2") y no el resultado ("quedan 34").
-import type { AppData, Expense, Product, Sale, Settings } from '../types'
+import type { AdjustReason, AppData, Expense, Product, Sale, Settings, StockAdjustment } from '../types'
 import { roundQty } from '../lib/utils'
 import { normalizeSettings } from '../data/mockData'
 
@@ -18,7 +18,8 @@ export type Action =
   | { type: 'addProduct'; product: Product }
   | { type: 'updateProduct'; id: string; patch: ProductPatch }
   | { type: 'deleteProduct'; id: string }
-  | { type: 'adjustStock'; id: string; mode: StockAdjustMode; qty: number }
+  /** Con `log` queda anotado el motivo (mermas). Sin `log` (ej. "Deshacer" al recibir) no se anota */
+  | { type: 'adjustStock'; id: string; mode: StockAdjustMode; qty: number; log?: { id: string; date: string; reason: AdjustReason } }
   /** Importación "reemplazar todo": el inventario queda igual a esta lista */
   | { type: 'setProducts'; products: Product[] }
   /** Importación "actualizar y agregar": solo toca estos productos */
@@ -32,7 +33,7 @@ export type Action =
   /** Borra productos, ventas y gastos (mantiene los ajustes) */
   | { type: 'wipeAll' }
   /** Sube a la cuenta los datos que había en este dispositivo */
-  | { type: 'importAll'; products: Product[]; sales: Sale[]; expenses: Expense[]; settings: Settings }
+  | { type: 'importAll'; products: Product[]; sales: Sale[]; expenses: Expense[]; settings: Settings; adjustments?: StockAdjustment[] }
 
 /** Acciones que viajan al servidor ('hydrate' es solo local) */
 export type SyncAction = Exclude<Action, { type: 'hydrate' }>
@@ -71,16 +72,24 @@ export function reducer(state: AppData, action: Action): AppData {
     case 'deleteProduct':
       return { ...state, products: state.products.filter((p) => p.id !== action.id) }
 
-    case 'adjustStock':
+    case 'adjustStock': {
+      const p = state.products.find((x) => x.id === action.id)
+      if (!p) return state
+      const raw = action.mode === 'set' ? action.qty : action.mode === 'add' ? p.stock + action.qty : p.stock - action.qty
+      const stock = roundQty(Math.max(0, raw), p.unit)
+      const diff = roundQty(stock - p.stock, p.unit)
+      const adjustments = state.adjustments ?? []
+      // Igual que apply_ops: se anota solo si trae motivo, si cambió algo y si no estaba ya (reintento)
+      const log =
+        action.log && diff !== 0 && !adjustments.some((a) => a.id === action.log!.id)
+          ? [...adjustments, { ...action.log, productId: p.id, name: p.name, unit: p.unit, diff, unitCost: p.cost }]
+          : state.adjustments
       return {
         ...state,
-        products: state.products.map((p) => {
-          if (p.id !== action.id) return p
-          const next =
-            action.mode === 'set' ? action.qty : action.mode === 'add' ? p.stock + action.qty : p.stock - action.qty
-          return { ...p, stock: roundQty(Math.max(0, next), p.unit), updatedAt: now() }
-        }),
+        adjustments: log,
+        products: state.products.map((x) => (x === p ? { ...p, stock, updatedAt: now() } : x)),
       }
+    }
 
     case 'setProducts':
       return { ...state, products: action.products }
@@ -147,11 +156,12 @@ export function reducer(state: AppData, action: Action): AppData {
         products: action.keepProducts ? state.products : [],
         sales: [],
         expenses: [],
+        adjustments: [],
         isDemo: false,
       }
 
     case 'wipeAll':
-      return { ...state, products: [], sales: [], expenses: [], isDemo: false }
+      return { ...state, products: [], sales: [], expenses: [], adjustments: [], isDemo: false }
 
     case 'importAll':
       return {
@@ -159,6 +169,7 @@ export function reducer(state: AppData, action: Action): AppData {
         products: upsertById(state.products, action.products),
         sales: upsertById(state.sales, action.sales),
         expenses: upsertById(state.expenses, action.expenses),
+        adjustments: upsertById(state.adjustments ?? [], action.adjustments ?? []),
         settings: { ...state.settings, ...action.settings },
         isDemo: false,
       }

@@ -1,6 +1,6 @@
 // Convierte las filas de Postgres (snake_case) al formato de la app.
 import { DEFAULT_SETTINGS, normalizeSettings } from '../../data/mockData'
-import type { AppData, Expense, ExpenseCategory, PaymentMethod, Product, Rotation, Sale, SaleItem, Settings, Unit } from '../../types'
+import type { AdjustReason, AppData, Expense, ExpenseCategory, PaymentMethod, Product, Rotation, Sale, SaleItem, Settings, StockAdjustment, Unit } from '../../types'
 import type { PullResult, Row } from './types'
 
 const num = (v: unknown) => (v === null || v === undefined ? 0 : Number(v))
@@ -53,13 +53,26 @@ export function expenseFromRow(r: Row): Expense {
   }
 }
 
+export function adjustmentFromRow(r: Row): StockAdjustment {
+  return {
+    id: r.id,
+    date: new Date(str(r.date)).toISOString(),
+    productId: str(r.product_id),
+    name: str(r.name),
+    unit: (r.unit as Unit) ?? 'un',
+    reason: r.reason as AdjustReason,
+    diff: num(r.diff),
+    unitCost: num(r.unit_cost),
+  }
+}
+
 export function settingsFromStore(store: PullResult['store'], fallback: Settings = DEFAULT_SETTINGS): Settings {
   if (!store) return fallback
   return normalizeSettings(store.settings as Partial<Settings> | undefined)
 }
 
 export function emptyCloudData(): AppData {
-  return { products: [], sales: [], expenses: [], settings: { ...DEFAULT_SETTINGS }, isDemo: false }
+  return { products: [], sales: [], expenses: [], adjustments: [], settings: { ...DEFAULT_SETTINGS }, isDemo: false }
 }
 
 function mergeList<T extends { id: string }>(list: T[], rows: Row[], map: (r: Row) => T): T[] {
@@ -78,6 +91,7 @@ export function mergeChanges(base: AppData, res: PullResult): AppData {
     products: mergeList(base.products, res.products, productFromRow),
     sales: mergeList(base.sales, res.sales, saleFromRow),
     expenses: mergeList(base.expenses, res.expenses, expenseFromRow),
+    adjustments: mergeList(base.adjustments ?? [], res.adjustments ?? [], adjustmentFromRow),
     settings: res.store ? settingsFromStore(res.store, base.settings) : base.settings,
     isDemo: false,
   }

@@ -1,5 +1,5 @@
 // Cálculos del dashboard y de caja. Todo es puro (sin React) para poder testearlo.
-import { ALL_PAYMENT_METHODS, type Expense, type PaymentMethod, type Product, type Sale, type Unit } from '../types'
+import { ALL_PAYMENT_METHODS, type Expense, type PaymentMethod, type Product, type Sale, type StockAdjustment, type Unit } from '../types'
 import { listSuppliers, NO_SUPPLIER, supplierKey } from './suppliers'
 import { addDays, dayKey, formatCLP, formatDateLong, formatDayShort, formatQty, lineTotal, parseDayKey, startOfDay } from './utils'
 
@@ -465,6 +465,38 @@ export function inventoryValue(products: Product[]): InventoryValue {
     units += p.unit === 'un' ? s : 0
   }
   return { atCost, atPrice, potentialProfit: atPrice - atCost, margin: marginPct(atCost, atPrice), units }
+}
+
+export interface MonthLosses {
+  /** "No sé, falta" + conteos que dieron menos: la plata que no se sabe adónde se fue */
+  missing: number
+  /** Vencidos y rotos (normales: se muestran aparte para no culpar a nadie) */
+  spoiled: number
+  /** Conteos que dieron MÁS de lo que decía la caja (se muestra aparte, no se resta) */
+  extra: number
+  /** Los que más faltaron, de mayor a menor */
+  top: { productId: string; name: string; amount: number }[]
+}
+
+/** Mermas del mes de `now`, a precio de costo */
+export function monthLosses(adjustments: StockAdjustment[], now: Date = new Date(), limit = 5): MonthLosses {
+  const month = dayKey(now).slice(0, 7)
+  const out: MonthLosses = { missing: 0, spoiled: 0, extra: 0, top: [] }
+  const byProduct = new Map<string, MonthLosses['top'][number]>()
+  for (const a of adjustments) {
+    if (dayKey(a.date).slice(0, 7) !== month) continue
+    const amount = lineTotal(Math.abs(a.diff), a.unitCost)
+    if (a.diff > 0) out.extra += amount
+    else if (a.reason === 'vencio' || a.reason === 'se_rompio') out.spoiled += amount
+    else {
+      out.missing += amount
+      const row = byProduct.get(a.productId) ?? { productId: a.productId, name: a.name, amount: 0 }
+      row.amount += amount
+      byProduct.set(a.productId, row)
+    }
+  }
+  out.top = [...byProduct.values()].sort((x, y) => y.amount - x.amount).slice(0, limit)
+  return out
 }
 
 /** Variación porcentual; null si no hay base de comparación */

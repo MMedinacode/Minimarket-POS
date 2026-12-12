@@ -73,6 +73,22 @@ create table if not exists public.expenses (
   primary key (owner_id, id)
 );
 
+-- Mermas: cada cambio de stock hecho a mano con su motivo (para "este mes faltaron $X")
+create table if not exists public.stock_adjustments (
+  owner_id   uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  id         text not null,
+  date       timestamptz not null,
+  product_id text not null,
+  name       text not null default '',              -- el producto puede borrarse después
+  unit       text not null default 'un',
+  reason     text not null,                          -- vencio, se_rompio, falta, conteo
+  diff       numeric not null,                       -- negativo = salió, positivo = sobraba
+  unit_cost  numeric not null default 0,
+  updated_at timestamptz not null default clock_timestamp(),
+  deleted    boolean not null default false,
+  primary key (owner_id, id)
+);
+
 -- Registro de operaciones ya aplicadas (para ignorar reintentos)
 create table if not exists public.applied_ops (
   owner_id   uuid not null default auth.uid() references auth.users (id) on delete cascade,
@@ -85,6 +101,7 @@ create table if not exists public.applied_ops (
 create index if not exists products_sync_idx on public.products (owner_id, updated_at);
 create index if not exists sales_sync_idx on public.sales (owner_id, updated_at);
 create index if not exists expenses_sync_idx on public.expenses (owner_id, updated_at);
+create index if not exists stock_adjustments_sync_idx on public.stock_adjustments (owner_id, updated_at);
 create index if not exists applied_ops_age_idx on public.applied_ops (owner_id, applied_at);
 
 -- ---------- updated_at automático ------------------------------------
@@ -100,7 +117,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['stores', 'products', 'sales', 'expenses'] loop
+  foreach t in array array['stores', 'products', 'sales', 'expenses', 'stock_adjustments'] loop
     execute format('drop trigger if exists touch_updated_at on public.%I', t);
     execute format(
       'create trigger touch_updated_at before insert or update on public.%I
@@ -113,7 +130,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['stores', 'products', 'sales', 'expenses', 'applied_ops'] loop
+  foreach t in array array['stores', 'products', 'sales', 'expenses', 'stock_adjustments', 'applied_ops'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists "solo_el_dueno" on public.%I', t);
     execute format(
@@ -198,6 +215,8 @@ declare
   prev_unit  text;
   next_stock numeric;
   new_items  jsonb;
+  prev_cost  numeric;
+  prev_name  text;
 begin
   if uid is null then
     raise exception 'Debes iniciar sesión';
@@ -259,13 +278,25 @@ begin
 
         when 'adjustStock' then
           q := (op->>'qty')::numeric;
-          update products set stock = round_qty(greatest(0,
-            case op->>'mode'
-              when 'set' then q
-              when 'add' then stock + q
-              else stock - q
-            end), unit)
-          where owner_id = uid and id = op->>'id';
+          select stock, unit, cost, name into prev_stock, prev_unit, prev_cost, prev_name
+          from products where owner_id = uid and id = op->>'id' for update;
+          if found then
+            next_stock := round_qty(greatest(0,
+              case op->>'mode'
+                when 'set' then q
+                when 'add' then prev_stock + q
+                else prev_stock - q
+              end), prev_unit);
+            update products set stock = next_stock where owner_id = uid and id = op->>'id';
+            -- Merma: se anota lo que cambió el stock DEL SERVIDOR (con 2 celulares, ese es el real).
+            -- Sin "log" (cajas antiguas o "Deshacer" al recibir) no se anota, igual que el reducer.
+            if op ? 'log' and next_stock <> prev_stock then
+              insert into stock_adjustments (owner_id, id, date, product_id, name, unit, reason, diff, unit_cost)
+              values (uid, op->'log'->>'id', (op->'log'->>'date')::timestamptz, op->>'id', prev_name, prev_unit,
+                      op->'log'->>'reason', round_qty(next_stock - prev_stock, prev_unit), prev_cost)
+              on conflict (owner_id, id) do nothing;
+            end if;
+          end if;
 
         when 'upsertProducts' then
           for p in select value from jsonb_array_elements(op->'products') loop
@@ -338,6 +369,7 @@ begin
         when 'endDemo' then
           update sales set deleted = true where owner_id = uid and not deleted;
           update expenses set deleted = true where owner_id = uid and not deleted;
+          update stock_adjustments set deleted = true where owner_id = uid and not deleted;
           update stores set sale_seq = 0 where owner_id = uid; -- la app vuelve a numerar desde 1
           if not coalesce((op->>'keepProducts')::boolean, true) then
             update products set deleted = true where owner_id = uid and not deleted;
@@ -347,6 +379,7 @@ begin
           update products set deleted = true where owner_id = uid and not deleted;
           update sales set deleted = true where owner_id = uid and not deleted;
           update expenses set deleted = true where owner_id = uid and not deleted;
+          update stock_adjustments set deleted = true where owner_id = uid and not deleted;
           update stores set sale_seq = 0 where owner_id = uid;
 
         when 'importAll' then
@@ -364,6 +397,11 @@ begin
           select uid, e->>'id', (e->>'date')::timestamptz, e->>'description', e->>'category',
                  (e->>'amount')::numeric, coalesce((e->>'paidFromCash')::boolean, true)
           from jsonb_array_elements(op->'expenses') e
+          on conflict (owner_id, id) do nothing;
+          insert into stock_adjustments (owner_id, id, date, product_id, name, unit, reason, diff, unit_cost)
+          select uid, a->>'id', (a->>'date')::timestamptz, a->>'productId', coalesce(a->>'name', ''),
+                 coalesce(a->>'unit', 'un'), a->>'reason', (a->>'diff')::numeric, coalesce((a->>'unitCost')::numeric, 0)
+          from jsonb_array_elements(coalesce(op->'adjustments', '[]'::jsonb)) a
           on conflict (owner_id, id) do nothing;
           update stores set
             settings = settings || coalesce(op->'settings', '{}'::jsonb),
@@ -400,6 +438,7 @@ declare
   since_p timestamptz := coalesce((cursors->>'products')::timestamptz, '-infinity') - make_interval(secs => overlap_seconds);
   since_s timestamptz := coalesce((cursors->>'sales')::timestamptz, '-infinity') - make_interval(secs => overlap_seconds);
   since_e timestamptz := coalesce((cursors->>'expenses')::timestamptz, '-infinity') - make_interval(secs => overlap_seconds);
+  since_a timestamptz := coalesce((cursors->>'adjustments')::timestamptz, '-infinity') - make_interval(secs => overlap_seconds);
 begin
   if uid is null then
     raise exception 'Debes iniciar sesión';
@@ -432,6 +471,14 @@ begin
         where owner_id = uid and updated_at > since_e and (not deleted or cursors ? 'expenses')
           and updated_at <= coalesce((select updated_at from expenses
                 where owner_id = uid and updated_at > since_e and (not deleted or cursors ? 'expenses')
+                order by updated_at offset max_rows - 1 limit 1), 'infinity')
+      ) t), '[]'::jsonb),
+    'adjustments', coalesce((
+      select jsonb_agg(to_jsonb(t) order by t.updated_at) from (
+        select * from stock_adjustments
+        where owner_id = uid and updated_at > since_a and (not deleted or cursors ? 'adjustments')
+          and updated_at <= coalesce((select updated_at from stock_adjustments
+                where owner_id = uid and updated_at > since_a and (not deleted or cursors ? 'adjustments')
                 order by updated_at offset max_rows - 1 limit 1), 'infinity')
       ) t), '[]'::jsonb)
   );

@@ -6,7 +6,7 @@ import { joinMonths, SalesChunks } from './salesChunks'
 const DB_NAME = 'minimarket-pos'
 const STORE = 'kv'
 const LS_PREFIX = 'mm-pos:data:'
-const KEYS = ['products', 'sales', 'expenses', 'settings', 'isDemo'] as const
+const KEYS = ['products', 'sales', 'expenses', 'adjustments', 'settings', 'isDemo'] as const
 type Key = (typeof KEYS)[number]
 /** En IndexedDB las ventas van separadas por mes (ver salesChunks.ts); en localStorage van juntas */
 const salesChunks = new SalesChunks('sales')
@@ -177,6 +177,7 @@ export async function loadData(): Promise<AppData | null> {
     products: raw.products as AppData['products'],
     sales: (raw.sales as AppData['sales']) ?? [],
     expenses: (raw.expenses as AppData['expenses']) ?? [],
+    adjustments: (raw.adjustments as AppData['adjustments']) ?? [],
     settings: raw.settings as AppData['settings'],
     isDemo: Boolean(raw.isDemo),
   }

@@ -17,6 +17,7 @@ export interface Cursors {
   products?: string
   sales?: string
   expenses?: string
+  adjustments?: string
 }
 
 /** Filas tal como vienen de Postgres (snake_case) */
@@ -27,6 +28,8 @@ export interface PullResult {
   products: Row[]
   sales: Row[]
   expenses: Row[]
+  /** Un servidor sin el SQL de mermas no lo manda */
+  adjustments?: Row[]
 }
 
 export interface ApplyResult {

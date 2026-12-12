@@ -113,10 +113,30 @@ export interface Settings {
   allowNegativeStock: boolean
 }
 
+/** Por qué se cambió el stock a mano. 'conteo' = "Los conté y hay…" (puede faltar o sobrar) */
+export type AdjustReason = 'vencio' | 'se_rompio' | 'falta' | 'conteo'
+
+/** Registro de un cambio de stock hecho a mano (para saber cuánta plata se perdió) */
+export interface StockAdjustment {
+  id: string
+  date: string
+  productId: string
+  /** Nombre al momento del ajuste (el producto puede borrarse después) */
+  name: string
+  unit: Unit
+  reason: AdjustReason
+  /** Cuánto cambió el stock de verdad: negativo = salió, positivo = sobraba */
+  diff: number
+  /** Costo del producto en ese momento */
+  unitCost: number
+}
+
 export interface AppData {
   products: Product[]
   sales: Sale[]
   expenses: Expense[]
+  /** Datos guardados por versiones anteriores no lo traen */
+  adjustments?: StockAdjustment[]
   settings: Settings
   /** true mientras se usan los datos de ejemplo */
   isDemo: boolean

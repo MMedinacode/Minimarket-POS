@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildDemoData, buildDemoProducts, DEFAULT_SETTINGS, ean13, SEED_PRODUCTS } from '../data/mockData'
 import { reducer } from '../store/reducer'
-import type { AppData, Product, Sale } from '../types'
-import { dailySeries, marginPct, salesByHour, slowMovers, summarizeDay, topProducts } from './analytics'
+import type { AdjustReason, AppData, Product, Sale } from '../types'
+import { dailySeries, marginPct, monthLosses, salesByHour, slowMovers, summarizeDay, topProducts } from './analytics'
 import { allCategories, inferCategory, matchCategory } from './categories'
 import { applyImport, buildSheets, parseInventoryRows } from './excel-model'
 import { autoLevels, buildVelocityMap, describeLevels, getStockInfo, suggestOrderQty, typeLevels } from './stock'
@@ -208,6 +208,53 @@ describe('reducer', () => {
     expect(reducer(base, { type: 'adjustStock', id: 'p1', mode: 'add', qty: 5 }).products[0].stock).toBe(15)
     expect(reducer(base, { type: 'adjustStock', id: 'p1', mode: 'remove', qty: 3 }).products[0].stock).toBe(7)
     expect(reducer(base, { type: 'adjustStock', id: 'p1', mode: 'set', qty: 4 }).products[0].stock).toBe(4)
+  })
+
+  describe('mermas (registro de ajustes con motivo)', () => {
+    const log = (id: string, reason: AdjustReason) => ({ id, date: '2026-12-12T15:00:00.000Z', reason })
+
+    it('anota lo que cambió de verdad, con el costo de ese momento', () => {
+      const next = reducer(base, { type: 'adjustStock', id: 'p1', mode: 'remove', qty: 3, log: log('a1', 'falta') })
+      expect(next.adjustments).toEqual([
+        { id: 'a1', date: '2026-12-12T15:00:00.000Z', reason: 'falta', productId: 'p1', name: 'Producto', unit: 'un', diff: -3, unitCost: 500 },
+      ])
+    })
+    it('sacar más de lo que hay anota solo lo que había (el stock no baja de 0)', () => {
+      const next = reducer(base, { type: 'adjustStock', id: 'p1', mode: 'remove', qty: 15, log: log('a1', 'vencio') })
+      expect(next.adjustments![0].diff).toBe(-10)
+    })
+    it('un conteo puede dar menos o más; si da lo mismo no se anota', () => {
+      expect(reducer(base, { type: 'adjustStock', id: 'p1', mode: 'set', qty: 7, log: log('a1', 'conteo') }).adjustments![0].diff).toBe(-3)
+      expect(reducer(base, { type: 'adjustStock', id: 'p1', mode: 'set', qty: 12, log: log('a1', 'conteo') }).adjustments![0].diff).toBe(2)
+      expect(reducer(base, { type: 'adjustStock', id: 'p1', mode: 'set', qty: 10, log: log('a1', 'conteo') }).adjustments).toBeUndefined()
+    })
+    it('"Deshacer" al recibir mercadería (sin motivo) cambia el stock pero no se anota como pérdida', () => {
+      const next = reducer(base, { type: 'adjustStock', id: 'p1', mode: 'remove', qty: 6 })
+      expect(next.products[0].stock).toBe(4)
+      expect(next.adjustments).toBeUndefined()
+    })
+    it('un reintento no anota dos veces', () => {
+      const a = { type: 'adjustStock', id: 'p1', mode: 'remove', qty: 1, log: log('a1', 'se_rompio') } as const
+      expect(reducer(reducer(base, a), a).adjustments).toHaveLength(1)
+    })
+    it('en kilos redondea a gramos', () => {
+      const kg = { ...base, products: [product({ unit: 'kg', stock: 2.5, cost: 8000 })] }
+      expect(reducer(kg, { type: 'adjustStock', id: 'p1', mode: 'set', qty: 2.35, log: log('a1', 'conteo') }).adjustments![0].diff).toBe(-0.15)
+    })
+    it('"Borrar todo" también borra las mermas', () => {
+      const next = reducer(base, { type: 'adjustStock', id: 'p1', mode: 'remove', qty: 1, log: log('a1', 'falta') })
+      expect(reducer(next, { type: 'wipeAll' }).adjustments).toEqual([])
+    })
+    it('el mes: faltó (incluye conteos de menos), vencidos aparte y lo que sobró sin restar', () => {
+      const adj = (id: string, reason: AdjustReason, diff: number, date = '2026-12-05T12:00:00') => ({
+        id, date, reason, diff, productId: id.startsWith('x') ? 'p2' : 'p1', name: 'P', unit: 'un' as const, unitCost: 1000,
+      })
+      const m = monthLosses(
+        [adj('a1', 'falta', -2), adj('a2', 'conteo', -1), adj('x1', 'conteo', -5), adj('a3', 'vencio', -3), adj('a4', 'conteo', 4), adj('a5', 'falta', -9, '2026-11-30T12:00:00')],
+        new Date('2026-12-12T12:00:00'),
+      )
+      expect(m).toEqual({ missing: 8000, spoiled: 3000, extra: 4000, top: [{ productId: 'p2', name: 'P', amount: 5000 }, { productId: 'p1', name: 'P', amount: 3000 }] })
+    })
   })
 })
 

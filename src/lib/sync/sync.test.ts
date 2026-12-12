@@ -35,7 +35,7 @@ beforeAll(async () => {
 }, 60_000)
 
 afterEach(async () => {
-  await db.exec('truncate public.products, public.sales, public.expenses, public.applied_ops, public.stores')
+  await db.exec('truncate public.products, public.sales, public.expenses, public.stock_adjustments, public.applied_ops, public.stores')
 })
 
 /** Ejecuta una consulta como un usuario con sesión (RLS activo, como en Supabase) */
@@ -163,6 +163,84 @@ describe('sincronización con PostgreSQL real', () => {
     expect(Number(row.stock)).toBe(15)
     pc.engine.destroy()
     cel.engine.destroy()
+  })
+
+  it('mermas: el servidor anota lo mismo que la app y llegan al otro equipo; "Deshacer" no se anota', async () => {
+    const bus = new Set<() => void>()
+    const pc = device(USER_A, bus)
+    const cel = device(USER_A, bus)
+    await pc.engine.start()
+    await cel.engine.start()
+    pc.engine.dispatch({ type: 'addProduct', product: product({ stock: 20 }) })
+    pc.engine.dispatch({ type: 'addProduct', product: product({ id: 'queso', unit: 'kg', stock: 2.5, cost: 8000 }) })
+    const log = (id: string, reason: 'falta' | 'conteo' | 'vencio') => ({ id, date: '2026-12-12T15:00:00.000Z', reason })
+    pc.engine.dispatch({ type: 'adjustStock', id: 'coca', mode: 'remove', qty: 2, log: log('m1', 'falta') })
+    pc.engine.dispatch({ type: 'adjustStock', id: 'coca', mode: 'remove', qty: 6 }) // "Deshacer" al recibir
+    pc.engine.dispatch({ type: 'adjustStock', id: 'coca', mode: 'set', qty: 15, log: log('m2', 'conteo') })
+    // Conteo igual a lo que hay: no se anota
+    pc.engine.dispatch({ type: 'adjustStock', id: 'coca', mode: 'set', qty: 15, log: log('m3', 'conteo') })
+    pc.engine.dispatch({ type: 'adjustStock', id: 'queso', mode: 'set', qty: 2.35, log: log('m4', 'conteo') })
+    const local = pc.engine.getSnapshot().data?.adjustments
+    await pc.engine.syncNow()
+    await cel.engine.syncNow()
+
+    // Lo que calculó la app antes de subir es igual a lo que guardó el servidor
+    expect(pc.engine.getSnapshot().data?.adjustments).toEqual(local)
+    expect(cel.engine.getSnapshot().data?.adjustments).toEqual(local)
+    expect(local?.map((a) => [a.id, a.reason, a.diff, a.unitCost])).toEqual([
+      ['m1', 'falta', -2, 1290],
+      ['m2', 'conteo', 3, 1290],
+      ['m4', 'conteo', -0.15, 8000],
+    ])
+    expect(cel.stock()).toBe(15)
+
+    // Borrar todo se lleva también las mermas
+    pc.engine.dispatch({ type: 'wipeAll' })
+    await pc.engine.syncNow()
+    await cel.engine.syncNow()
+    expect(cel.engine.getSnapshot().data?.adjustments).toEqual([])
+    pc.engine.destroy()
+    cel.engine.destroy()
+  })
+
+  it('mermas: con dos cajas, se anota lo que cambió el stock del servidor', async () => {
+    const bus = new Set<() => void>()
+    const pc = device(USER_A, bus)
+    const cel = device(USER_A, bus)
+    await pc.engine.start()
+    await cel.engine.start()
+    pc.engine.dispatch({ type: 'addProduct', product: product({ stock: 10 }) })
+    await pc.engine.syncNow()
+    await cel.engine.syncNow()
+    // Sin internet: el celular vende 4 y el PC cuenta 6 creyendo que había 10 (pero de verdad quedaban 6)
+    pc.remote.online = false
+    cel.engine.dispatch({ type: 'registerSale', sale: sale('v1', 4) })
+    await cel.engine.syncNow()
+    pc.engine.dispatch({ type: 'adjustStock', id: 'coca', mode: 'set', qty: 6, log: { id: 'm1', date: new Date().toISOString(), reason: 'conteo' } })
+    expect(pc.engine.getSnapshot().data?.adjustments?.[0].diff).toBe(-4) // lo que cree el PC sin internet
+    pc.remote.online = true
+    await pc.engine.syncNow()
+    // El servidor ya tenía 6: no faltó nada y no se anota una pérdida inventada
+    expect(pc.engine.getSnapshot().data?.adjustments).toEqual([])
+    expect(pc.stock()).toBe(6)
+    pc.engine.destroy()
+    cel.engine.destroy()
+  })
+
+  it('un servidor sin el SQL de mermas no rompe la caja nueva', async () => {
+    const d = device(USER_A)
+    const pull = d.remote.pull.bind(d.remote)
+    d.remote.pull = async (...args) => {
+      const { adjustments: _a, ...old } = await pull(...args)
+      return old as PullResult
+    }
+    await d.engine.start()
+    d.engine.dispatch({ type: 'addProduct', product: product({ stock: 5 }) })
+    d.engine.dispatch({ type: 'adjustStock', id: 'coca', mode: 'remove', qty: 1, log: { id: 'm1', date: new Date().toISOString(), reason: 'vencio' } })
+    await d.engine.syncNow()
+    expect(d.engine.getSnapshot().status).toBe('synced')
+    expect(d.stock()).toBe(4)
+    d.engine.destroy()
   })
 
   it('una operación reenviada (se cortó la respuesta) se aplica una sola vez', async () => {
@@ -296,11 +374,14 @@ describe('sincronización con PostgreSQL real', () => {
       sales: [{ ...sale('vieja', 1), number: 41 }],
       expenses: [],
       settings: { businessName: 'Almacén Don Luis' } as never,
+      adjustments: [{ id: 'm1', date: '2026-12-01T12:00:00.000Z', productId: 'coca', name: 'Coca-Cola 1.5L', unit: 'un', reason: 'falta', diff: -2, unitCost: 1290 }],
     })
     d.engine.dispatch({ type: 'registerSale', sale: sale('nueva', 1) })
     await d.engine.syncNow()
     const data = d.engine.getSnapshot().data!
     expect(data.sales.map((s) => s.number).sort((x, y) => x - y)).toEqual([41, 42])
+    // Las mermas anotadas antes de crear la cuenta también suben (sin tocar el stock)
+    expect(data.adjustments).toEqual([{ id: 'm1', date: '2026-12-01T12:00:00.000Z', productId: 'coca', name: 'Coca-Cola 1.5L', unit: 'un', reason: 'falta', diff: -2, unitCost: 1290 }])
     // La venta vieja no descuenta stock (ya estaba descontado); la nueva sí
     expect(d.stock()).toBe(8)
     d.engine.destroy()

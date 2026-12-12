@@ -338,7 +338,15 @@ export default function Inventory({ params }: { params: URLSearchParams }) {
         )}
       </Card>
 
-      <ProductForm open={Boolean(editing)} product={editing} onClose={() => setEditing(null)} />
+      <ProductForm
+        open={Boolean(editing)}
+        product={editing}
+        onClose={() => setEditing(null)}
+        onAdjust={() => {
+          setAdjusting(editing)
+          setEditing(null)
+        }}
+      />
       <ProductForm open={creating !== null} initialBarcode={creating || undefined} onClose={() => setCreating(null)} />
       <StockAdjustModal product={adjusting} onClose={() => setAdjusting(null)} />
       <AutoClassifyModal open={classifying} onClose={() => setClassifying(false)} />

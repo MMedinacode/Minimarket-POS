@@ -69,6 +69,9 @@ export default defineConfig(({ mode }) => ({
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        // Toma el control desde la primera visita: si se corta internet antes de recargar, igual abren
+        // las pantallas que aún no se usaron. Con 'prompt' una versión nueva sigue esperando a "Actualizar".
+        clientsClaim: true,
       },
     }),
   ],

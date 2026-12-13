@@ -22,7 +22,7 @@ todos los días. Por eso:
 ```bash
 npm run dev       # http://localhost:5173
 npm test          # 119 tests (incluye SQL real en PGlite, sin Docker)
-npm run test:e2e  # 39 pruebas de punta a punta con Playwright en Edge (sin descargar navegadores)
+npm run test:e2e  # 40 pruebas de punta a punta con Playwright en Edge (sin descargar navegadores; la de sin internet solo corre con :build)
 npm run test:e2e:build   # las mismas contra la versión compilada (con CSP), en .e2e-dist/
 npm run build     # tsc -b + vite build (+ service worker PWA)
 npm run deploy    # build + publica dist/ en la rama gh-pages
@@ -149,6 +149,9 @@ modo oscuro con clase `.dark`). Navegación por hash (`src/hooks/useHashRoute.ts
 - `apply_ops` acepta máximo 500 operaciones por llamada, `pull_changes` páginas de 1 a 1000 y `upsert_product` rechaza
   un `uid` distinto de `auth.uid()`.
 - Pruebas e2e: `e2e/helpers.ts` corta toda red externa (nunca tocan Supabase). Clave de prueba en ese archivo.
+- Sin internet: `clientsClaim: true` (workbox, `vite.config.ts`) hace que la caja quede guardada desde la PRIMERA visita. Sin eso,
+  si se cortaba la red antes de recargar, "Vender" mostraba "Algo falló" (`e2e/sin-internet.spec.ts`, solo con `test:e2e:build`).
+  No choca con `registerType: 'prompt'`: la versión nueva sigue esperando a "Actualizar" (skipWaiting solo por mensaje).
 
 - Tailwind v4: hijos de `.grid` tienen `min-width: 0` global (si no, tablas/gráficos estiran la página en celular).
 - `max-width` no funciona en celdas `<td>`: limitar un `<div>` interno.

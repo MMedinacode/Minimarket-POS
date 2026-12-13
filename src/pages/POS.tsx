@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CreditCard,
   Landmark,
+  MessageCircle,
   Minus,
   Plus,
   ScanBarcode,
@@ -23,7 +24,9 @@ import { Badge, Button, Card, EmptyState, Input, Kbd, MoneyInput } from '../comp
 import { useToast } from '../components/ui/Toast'
 import { useBarcodeScanner } from '../hooks/useBarcodeScanner'
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import { quoteText } from '../lib/quote'
 import { beepError, beepOk, chaChing } from '../lib/sound'
+import { whatsappLink } from '../lib/suppliers'
 import { readPref, writePref } from '../lib/storage'
 import { cn, formatCLP, formatQty, lineTotal, normalizeText, parseQty, roundQty, uid } from '../lib/utils'
 import { useActions, useData, useDerived } from '../store/AppStore'
@@ -135,6 +138,16 @@ export default function POS() {
 
   // ---------- Agregar productos ----------
 
+  // Sin stock no se puede vender, pero sí cotizar: "Cotizar igual" lo agrega y "Cobrar" lo sigue bloqueando
+  const overStock = useCallback(
+    (p: Product, addAnyway: () => void) =>
+      toast.error(
+        p.stock <= 0 ? `"${p.name}" está agotado` : `Solo quedan ${formatQty(p.stock, p.unit)} de "${p.name}"`,
+        { action: { label: 'Cotizar igual', onClick: addAnyway }, duration: 7000 },
+      ),
+    [toast],
+  )
+
   /** Sin qty: los productos a granel preguntan el peso; los por unidad suman 1 */
   const addToCart = useCallback(
     (p: Product, qty?: number) => {
@@ -145,24 +158,25 @@ export default function POS() {
         }
         qty = 1
       }
-      const inCart = cart.find((l) => l.productId === p.id)?.qty ?? 0
-      const wanted = roundQty(inCart + qty, p.unit)
-      if (!settings.allowNegativeStock && wanted > p.stock) {
-        beepError()
-        toast.error(
-          p.stock <= 0 ? `"${p.name}" está agotado` : `Solo quedan ${formatQty(p.stock, p.unit)} de "${p.name}"`,
+      const n = qty
+      const add = () => {
+        setCart((c) =>
+          c.some((l) => l.productId === p.id)
+            ? c.map((l) => (l.productId === p.id ? { ...l, qty: roundQty(l.qty + n, p.unit) } : l))
+            : [...c, { productId: p.id, qty: roundQty(n, p.unit) }],
         )
+        setFlash((f) => ({ id: p.id, n: (f?.n ?? 0) + 1 }))
+      }
+      const inCart = cart.find((l) => l.productId === p.id)?.qty ?? 0
+      if (!settings.allowNegativeStock && roundQty(inCart + qty, p.unit) > p.stock) {
+        beepError()
+        overStock(p, add)
         return
       }
-      setCart((c) =>
-        c.some((l) => l.productId === p.id)
-          ? c.map((l) => (l.productId === p.id ? { ...l, qty: wanted } : l))
-          : [...c, { productId: p.id, qty: wanted }],
-      )
-      setFlash((f) => ({ id: p.id, n: (f?.n ?? 0) + 1 }))
+      add()
       beepOk()
     },
-    [cart, settings.allowNegativeStock, toast],
+    [cart, settings.allowNegativeStock, overStock],
   )
 
   const handleCode = useCallback(
@@ -203,12 +217,30 @@ export default function POS() {
       setCart((c) => c.filter((l) => l.productId !== id))
       return
     }
-    if (!settings.allowNegativeStock && q > p.stock) {
+    const apply = () => setCart((c) => c.map((l) => (l.productId === id ? { ...l, qty: q } : l)))
+    // Bajar la cantidad siempre se puede; subirla sobre el stock solo para cotizar
+    if (!settings.allowNegativeStock && q > p.stock && q > (line?.qty ?? 0)) {
       beepError()
-      toast.error(`Solo quedan ${formatQty(p.stock, p.unit)} de "${p.name}"`)
+      overStock(p, apply)
       return
     }
-    setCart((c) => c.map((l) => (l.productId === id ? { ...l, qty: q } : l)))
+    apply()
+  }
+
+  const sendQuote = async () => {
+    const text = quoteText(lines, { businessName: settings.businessName })
+    const { url, fits } = whatsappLink(text)
+    if (fits) {
+      window.open(url, '_blank', 'noopener')
+      return
+    }
+    // Una lista enorme no cabe en el link: se copia para pegarla en WhatsApp
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success('La lista es muy larga para mandarla directo. Ya la copiamos: abre WhatsApp y pégala.')
+    } catch {
+      toast.error('La lista es muy larga para WhatsApp. Mándala en dos partes.')
+    }
   }
 
   const clearCart = () => {
@@ -217,20 +249,23 @@ export default function POS() {
   }
 
   const checkout = useCallback(() => {
-    if (!lines.length) return
+    // Lo anotado a $0 ("No lo tenemos") era solo para la cotización: no se cobra
+    const toSell = lines.filter((l) => !(l.custom && l.product.price === 0))
+    if (!toSell.length) return
     if (payment === 'Efectivo' && received !== null && received < total) {
       beepError()
       toast.error(`Falta ${formatCLP(total - received)} para completar el pago`)
       return
     }
     if (!settings.allowNegativeStock) {
-      const short = lines.find((l) => l.qty > l.product.stock)
+      const short = toSell.find((l) => l.qty > l.product.stock)
       if (short) {
-        toast.error(`No hay stock suficiente de "${short.product.name}"`)
+        beepError()
+        toast.error(`No hay stock suficiente de "${short.product.name}". Quítalo o baja la cantidad para cobrar.`)
         return
       }
     }
-    const items: SaleItem[] = lines.map(({ product: p, qty, custom }) => ({
+    const items: SaleItem[] = toSell.map(({ product: p, qty, custom }) => ({
       // Las ventas libres se agrupan por descripción en los reportes y no tocan el stock
       productId: custom ? `libre:${normalizeText(p.name)}` : p.id,
       barcode: p.barcode,
@@ -363,8 +398,7 @@ export default function POS() {
                   </div>
                   <div className="mt-1 flex items-center gap-3">
                   <p className="tabular min-w-0 flex-1 text-xs text-subtle">
-                    {formatCLP(p.price)}
-                    {p.unit === 'kg' ? ' /kg' : ' c/u'}
+                    {p.price === 0 ? 'Solo para la cotización' : `${formatCLP(p.price)}${p.unit === 'kg' ? ' /kg' : ' c/u'}`}
                   </p>
                   <div className="flex items-center rounded-xl border border-line-strong">
                     <button
@@ -385,8 +419,13 @@ export default function POS() {
                       <Plus className="size-4" />
                     </button>
                   </div>
-                  <p className="tabular w-20 text-right text-sm font-bold">{formatCLP(subtotal)}</p>
+                  <p className="tabular w-20 text-right text-sm font-bold">{p.price === 0 ? 'No lo tenemos' : formatCLP(subtotal)}</p>
                   </div>
+                  {!settings.allowNegativeStock && qty > p.stock && (
+                    <p className="mt-1 text-xs font-semibold text-danger-ink">
+                      {p.stock <= 0 ? 'Agotado' : `Solo quedan ${formatQty(p.stock, p.unit)}`}: sirve para cotizar, no para cobrar
+                    </p>
+                  )}
                 </li>
               )
             })}
@@ -465,6 +504,10 @@ export default function POS() {
         <Button variant="primary" size="lg" className="h-16 w-full text-xl" disabled={!lines.length || missing > 0} onClick={checkout}>
           <CheckCircle2 className="!size-6" /> Cobrar {total > 0 && formatCLP(total)}
           <span className="ml-1 hidden rounded bg-black/15 px-1.5 py-0.5 text-xs lg:inline">F9</span>
+        </Button>
+        {/* Cotizar = mandar la cuenta sin cobrarla (listas de útiles). No vende ni cambia el stock */}
+        <Button variant="outline" className="h-12 w-full" disabled={!lines.length} onClick={() => void sendQuote()}>
+          <MessageCircle /> Mandar cotización por WhatsApp
         </Button>
       </div>
     </div>
@@ -768,7 +811,9 @@ function CustomItemModal({
     }
   }, [open])
   if (!open) return null
-  const ok = Boolean(price && price > 0)
+  // $0 con nombre = algo de una lista para cotizar que el negocio no vende ("No lo tenemos")
+  const notSold = price === 0 && name.trim() !== ''
+  const ok = Boolean(price && price > 0) || notSold
   const submit = () => ok && onAdd(name.trim() || 'Varios', price!, qty)
 
   return (
@@ -784,7 +829,7 @@ function CustomItemModal({
             Cancelar
           </Button>
           <Button variant="primary" onClick={submit} disabled={!ok}>
-            Agregar {ok && formatCLP(lineTotal(qty, price!))}
+            {notSold ? 'Agregar «No lo tenemos»' : <>Agregar {ok && formatCLP(lineTotal(qty, price!))}</>}
           </Button>
         </>
       }
@@ -801,6 +846,7 @@ function CustomItemModal({
             ¿Cuánto cuesta?
           </label>
           <MoneyInput id="free-amount" value={price} onValueChange={setPrice} autoFocus className="h-14 text-2xl font-bold" placeholder="0" />
+          <p className="mt-1.5 text-xs text-subtle">Para cotizar algo que no vendes: escribe 0 y qué es.</p>
         </div>
         <div className="grid grid-cols-[1fr_auto] gap-3">
           <div>

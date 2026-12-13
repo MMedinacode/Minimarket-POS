@@ -21,8 +21,8 @@ todos los días. Por eso:
 
 ```bash
 npm run dev       # http://localhost:5173
-npm test          # 116 tests (incluye SQL real en PGlite, sin Docker)
-npm run test:e2e  # 38 pruebas de punta a punta con Playwright en Edge (sin descargar navegadores)
+npm test          # 119 tests (incluye SQL real en PGlite, sin Docker)
+npm run test:e2e  # 39 pruebas de punta a punta con Playwright en Edge (sin descargar navegadores)
 npm run test:e2e:build   # las mismas contra la versión compilada (con CSP), en .e2e-dist/
 npm run build     # tsc -b + vite build (+ service worker PWA)
 npm run deploy    # build + publica dist/ en la rama gh-pages
@@ -79,6 +79,9 @@ modo oscuro con clase `.dark`). Navegación por hash (`src/hooks/useHashRoute.ts
   con el formato antiguo (clave `sales`) se pasan solas al nuevo en el próximo guardado (`e2e/guardado.spec.ts`).
   Si la lista dice que hay un mes y no está, NO se abre la caja sin esas ventas (local: error; cuenta: se descarga todo).
 - `daySummaryText` (`analytics.ts`) + botón "Resumen por WhatsApp" en Caja (abre `wa.me` con el texto, sin número).
+- Cotización (listas de útiles): en Vender, "Mandar cotización por WhatsApp" arma con `quoteText` (`src/lib/quote.ts`) el
+  mensaje del carrito sin cobrar (no vende ni toca el stock). Un agotado se agrega con "Cotizar igual" (el aviso) y "Cobrar" lo
+  sigue bloqueando; "Otro monto" en $0 con nombre = "No lo tenemos" (sale en el mensaje y nunca se cobra).
 - `src/lib/suppliers.ts` — proveedor de cada producto (`Product.supplier`, texto libre; "CCU" y "ccu" son el mismo por
   `supplierKey`) y `orderText`. `OrderModal` filtra por proveedor; `SupplierAssignModal` (Productos → Más opciones) anota
   muchos de una vez; `settings.supplierPhones` guarda el WhatsApp de cada uno (sin SQL: va en `stores.settings`).

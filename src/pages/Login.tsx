@@ -130,7 +130,7 @@ export default function Login({ businessName, onSuccess, onForgot }: Props) {
           {busy && <Loader2 className="animate-spin" />} Entrar
         </Button>
 
-        <button type="button" onClick={() => setForgotOpen(true)} className="mt-5 w-full text-center font-semibold text-muted hover:text-fg">
+        <button type="button" onClick={() => setForgotOpen(true)} className="mt-3 min-h-11 w-full text-center font-semibold text-muted hover:text-fg">
           ¿Olvidaste tu clave?
         </button>
       </form>

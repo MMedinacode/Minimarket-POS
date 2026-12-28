@@ -37,7 +37,7 @@ function BusinessCard() {
     <Card>
       <CardHeader icon={<Store />} title="Nombre del negocio" />
       <form onSubmit={submit} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:p-5">
-        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Nombre del negocio" className="h-12 flex-1 text-base" />
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Nombre del negocio" className="h-12 text-base sm:flex-1" />
         <Button type="submit" variant="primary" size="lg" disabled={!name.trim() || name.trim() === settings.businessName}>
           <Save /> Guardar
         </Button>

@@ -243,7 +243,7 @@ function ProductFormInner({ onClose, product, initialBarcode, onSaved, onAdjust 
         <Field label={unit === 'kg' ? '¿Cuántos kilos tienes?' : '¿Cuántos tienes?'} htmlFor="pf-stock" error={errors.stock}>
           <Input id="pf-stock" value={stock} onChange={(e) => setStock(e.target.value)} inputMode="decimal" placeholder="0" className="tabular h-12 text-lg" />
           {product && onAdjust && (
-            <Button variant="outline" className="mt-2 w-full" onClick={onAdjust}>
+            <Button variant="outline" className="mt-2 h-auto min-h-11 w-full py-2 leading-tight whitespace-normal" onClick={onAdjust}>
               ¿Se perdieron, vencieron o los contaste? Cambiar cantidad
             </Button>
           )}

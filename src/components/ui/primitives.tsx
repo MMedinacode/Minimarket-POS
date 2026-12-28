@@ -250,8 +250,8 @@ export function Segmented<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors [&_svg]:size-4',
-            size === 'sm' ? 'h-11 px-2.5 text-xs' : 'h-11 px-3 text-sm',
+            'inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg leading-tight font-semibold transition-colors [&_svg]:size-4',
+            size === 'sm' ? 'min-h-11 px-2.5 text-xs/tight' : 'min-h-11 px-2 text-sm/tight sm:px-3',
             value === o.value ? 'bg-surface text-fg shadow-sm' : 'text-subtle hover:text-fg',
           )}
         >

@@ -6,7 +6,7 @@ import { dailySeries, marginPct, monthLosses, salesByHour, slowMovers, summarize
 import { allCategories, inferCategory, matchCategory } from './categories'
 import { applyImport, buildSheets, parseInventoryRows } from './excel-model'
 import { autoLevels, buildVelocityMap, describeLevels, getStockInfo, suggestOrderQty, typeLevels } from './stock'
-import { dayKey, formatCLP, lineTotal, parseLocaleNumber, parseQty } from './utils'
+import { dayKey, formatCLP, lineTotal, parseLocaleNumber, parseQty, since } from './utils'
 
 const product = (over: Partial<Product> = {}): Product => ({
   id: 'p1',
@@ -430,5 +430,13 @@ describe('datos de demostración', () => {
     const series = dailySeries(data.sales, data.expenses, 7)
     expect(series).toHaveLength(7)
     expect(series.slice(0, 6).every((d) => d.ventas > 0)).toBe(true)
+  })
+})
+
+describe('since: descartar ventas viejas sin perder ninguna del período', () => {
+  it('conserva todo desde la fecha, también con la hora escrita como la manda el servidor', () => {
+    const from = new Date(2026, 11, 28)
+    const list = [from.toISOString(), from.toISOString().replace('.000Z', '+00:00'), new Date(2026, 11, 28, 23, 59).toISOString(), '2026-12-01T12:00:00.000Z'].map((date) => ({ date }))
+    expect(since(list, from)).toEqual(list.slice(0, 3))
   })
 })

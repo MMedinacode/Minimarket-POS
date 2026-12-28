@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import {
   ArrowDownRight,
@@ -40,8 +40,9 @@ import {
   summarizeDay,
   topProducts,
 } from '../lib/analytics'
-import { addDays, cn, dayKey, formatCLP, formatCLPShort, formatDate, formatInt, formatPct, formatQty, startOfDay } from '../lib/utils'
+import { addDays, cn, dayKey, formatCLP, formatCLPShort, formatDate, formatInt, formatPct, formatQty, since, startOfDay } from '../lib/utils'
 import { useData } from '../store/AppStore'
+import type { Sale } from '../types'
 
 type Period = '7' | '30' | '90'
 interface Range {
@@ -50,8 +51,12 @@ interface Range {
 }
 
 export default function Reports() {
-  const { sales, expenses, settings } = useData()
-  const now = useMemo(() => new Date(), [sales, expenses]) // se recalcula con cada venta
+  const { sales: allSales, expenses, settings } = useData()
+  const now = useMemo(() => new Date(), [allSales, expenses]) // se recalcula con cada venta
+  const [period, setPeriod] = useState<Period>('7')
+  const days = DAYS[period]
+  // Todo lo de esta pantalla (menos "no se venden") usa el período elegido y el anterior
+  const sales = useMemo(() => since(allSales, addDays(startOfDay(now), -2 * days)), [allSales, now, days])
 
   const today = dayKey(now)
   const summary = useMemo(() => summarizeDay(sales, expenses, today), [sales, expenses, today])
@@ -65,8 +70,6 @@ export default function Reports() {
   const change = pctChange(summary.revenue, yesterdaySameTime)
 
   // Período elegido, comparado con los mismos días justo antes (hasta esta misma hora)
-  const [period, setPeriod] = useState<Period>('7')
-  const days = DAYS[period]
   const range = useMemo<Range>(() => ({ from: addDays(startOfDay(now), -(days - 1)), to: now }), [now, days])
   const totals = useMemo(() => periodTotals(sales, expenses, range.from, range.to), [sales, expenses, range])
   const noCost = useMemo(() => soldWithoutCost(sales, range.from, range.to), [sales, range])
@@ -74,6 +77,9 @@ export default function Reports() {
     () => periodTotals(sales, expenses, addDays(range.from, -days), addDays(range.to, -days)),
     [sales, expenses, range, days],
   )
+
+  // Primero aparecen los números; los gráficos (lo pesado) se dibujan justo después, sin trabar la pantalla
+  const showCharts = useDeferredValue(true, false)
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -129,23 +135,27 @@ export default function Reports() {
           costó. Anótalo en Productos.
         </p>
       )}
-      <TrendCard days={days} range={range} />
-      <div className="grid gap-4 sm:gap-5 xl:grid-cols-2">
-        <ShareCard range={range} />
-        <TopProductsCard range={range} />
-        <WeekdayCard days={days} />
-        <PaymentCard range={range} />
-      </div>
-      <LossesCard now={now} />
+      {showCharts && (
+        <>
+          <TrendCard sales={sales} days={days} range={range} />
+          <div className="grid gap-4 sm:gap-5 xl:grid-cols-2">
+            <ShareCard sales={sales} range={range} />
+            <TopProductsCard sales={sales} range={range} />
+            <WeekdayCard sales={sales} days={days} />
+            <PaymentCard sales={sales} range={range} />
+          </div>
+          <LossesCard now={now} />
 
-      {/* Lo demás */}
-      <h2 className="pt-2 text-xl font-bold">Más detalles</h2>
-      <div className="grid gap-4 sm:gap-5 xl:grid-cols-5">
-        <HourlyCard className="xl:col-span-3" />
-        <SlowMoversCard className="xl:col-span-2" days={settings.slowMoverDays} />
-      </div>
+          {/* Lo demás */}
+          <h2 className="pt-2 text-xl font-bold">Más detalles</h2>
+          <div className="grid gap-4 sm:gap-5 xl:grid-cols-5">
+            <HourlyCard sales={sales} className="xl:col-span-3" />
+            <SlowMoversCard className="xl:col-span-2" days={settings.slowMoverDays} />
+          </div>
 
-      <MarginCard />
+          <MarginCard />
+        </>
+      )}
     </div>
   )
 }
@@ -199,8 +209,8 @@ function Change({ now, before, days }: { now: number; before: number; days: numb
   )
 }
 
-function TrendCard({ days, range }: { days: number; range: Range }) {
-  const { sales, expenses } = useData()
+function TrendCard({ sales, days, range }: { sales: Sale[]; days: number; range: Range }) {
+  const { expenses } = useData()
   const data = useMemo(() => dailySeries(sales, expenses, days), [sales, expenses, days])
   const best = data.reduce((b, d) => (d.ventas > b.ventas ? d : b), data[0])
   const hasSales = data.some((d) => d.ventas > 0)
@@ -264,8 +274,8 @@ function TrendCard({ days, range }: { days: number; range: Range }) {
 
 // ---------- Qué se vende: categorías y proveedores ----------
 
-function ShareCard({ range }: { range: Range }) {
-  const { sales, products } = useData()
+function ShareCard({ sales, range }: { sales: Sale[]; range: Range }) {
+  const { products } = useData()
   const hasSuppliers = useMemo(() => products.some((p) => p.supplier?.trim()), [products])
   const [by, setBy] = useState<'cat' | 'prov'>('cat')
   const group = hasSuppliers ? by : 'cat'
@@ -304,8 +314,7 @@ function ShareCard({ range }: { range: Range }) {
 
 // ---------- Top 5 productos ----------
 
-function TopProductsCard({ range }: { range: Range }) {
-  const { sales } = useData()
+function TopProductsCard({ sales, range }: { sales: Sale[]; range: Range }) {
   const [by, setBy] = useState<'revenue' | 'qty'>('revenue')
   const data = useMemo(() => topProducts(sales, range.from, by, 5, range.to), [sales, range, by])
 
@@ -394,8 +403,7 @@ function LossesCard({ now }: { now: Date }) {
 
 const DAY_NAME: Record<string, string> = { Lun: 'lunes', Mar: 'martes', Mié: 'miércoles', Jue: 'jueves', Vie: 'viernes', Sáb: 'sábado', Dom: 'domingo' }
 
-function WeekdayCard({ days }: { days: number }) {
-  const { sales } = useData()
+function WeekdayCard({ sales, days }: { sales: Sale[]; days: number }) {
   const data = useMemo(() => salesByWeekday(sales, days), [sales, days])
   const best = data.reduce((b, d) => (d.total > b.total ? d : b), data[0])
   const empty = data.every((d) => d.total === 0)
@@ -426,8 +434,7 @@ function WeekdayCard({ days }: { days: number }) {
 
 const PAY_COLOR: Record<string, string> = { Efectivo: CHART.s1, Tarjeta: CHART.s2, Transferencia: CHART.s3 }
 
-function PaymentCard({ range }: { range: Range }) {
-  const { sales } = useData()
+function PaymentCard({ sales, range }: { sales: Sale[]; range: Range }) {
   const rows = useMemo(() => salesByPayment(sales, range.from, range.to), [sales, range])
 
   return (
@@ -460,8 +467,7 @@ function PaymentCard({ range }: { range: Range }) {
 
 // ---------- Ventas por hora ----------
 
-function HourlyCard({ className }: { className?: string }) {
-  const { sales } = useData()
+function HourlyCard({ sales, className }: { sales: Sale[]; className?: string }) {
   const [range, setRange] = useState<'hoy' | 'semana'>('hoy')
   const days = range === 'hoy' ? 1 : 7
   const data = useMemo(() => salesByHour(sales, days), [sales, days])

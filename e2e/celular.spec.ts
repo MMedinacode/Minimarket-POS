@@ -4,7 +4,7 @@ import { agregarProducto, anchoSinScroll, crearCaja, enlaceMenu, expect, irA, te
 // Celular chico: 375 px de ancho (el mínimo que debe verse bien según CLAUDE.md)
 test.use({ viewport: { width: 375, height: 800 } })
 
-/** Algo que solo existe en cada sección, para saber que ya terminó de cargar (las pantallas son lazy) */
+/** Algo que solo existe en cada sección, para saber que ya terminó de cargar */
 const MARCA: Record<Seccion, (page: Page) => Locator> = {
   Inicio: (page) => page.getByRole('heading', { name: '¿Qué quieres hacer?' }),
   Vender: (page) => page.getByRole('textbox', { name: 'Buscar producto', exact: true }),

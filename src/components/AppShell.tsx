@@ -79,7 +79,7 @@ export function AppShell({ route, onLock, children }: Props) {
           title="Productos que se están acabando"
           className={
             mobile
-              ? 'tabular absolute top-1.5 right-[calc(50%-1.6rem)] min-w-5 rounded-full bg-danger px-1 text-center text-[0.65rem] leading-5 font-bold text-white'
+              ? 'tabular absolute top-1.5 right-[calc(50%-1.6rem)] min-w-5 rounded-full bg-danger px-1 text-center text-[0.75rem] leading-5 font-bold text-white'
               : 'tabular rounded-full bg-danger-soft px-2 py-0.5 text-xs font-bold text-danger-ink'
           }
         >
@@ -140,7 +140,7 @@ export function AppShell({ route, onLock, children }: Props) {
             <button
               type="button"
               onClick={() => navigate('mas')}
-              className="flex h-10 items-center gap-1.5 rounded-xl px-2 font-semibold text-muted hover:bg-surface-2 hover:text-fg"
+              className="flex h-11 items-center gap-1.5 rounded-xl px-2 font-semibold text-muted hover:bg-surface-2 hover:text-fg"
             >
               <ArrowLeft className="size-5" /> Volver
             </button>

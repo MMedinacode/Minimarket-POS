@@ -108,18 +108,18 @@ function Inner({ onClose, preselect }: { onClose: () => void; preselect: string[
             <div className="mb-3 flex flex-wrap gap-2">
               <div className="relative min-w-48 flex-1">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" />
-                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar producto…" className="h-10 pl-9" />
+                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar producto…" className="h-11 pl-9" />
               </div>
               <Button
                 size="sm"
                 variant="outline"
-                className="h-10"
+                className="h-11"
                 onClick={() => setCopies(new Map(products.filter((p) => !p.barcode && p.unit === 'un').map((p) => [p.id, 1])))}
               >
                 Todos los sin código
               </Button>
               {copies.size > 0 && (
-                <Button size="sm" variant="ghost" className="h-10" onClick={() => setCopies(new Map())}>
+                <Button size="sm" variant="ghost" className="h-11" onClick={() => setCopies(new Map())}>
                   Quitar todos
                 </Button>
               )}
@@ -141,11 +141,11 @@ function Inner({ onClose, preselect }: { onClose: () => void; preselect: string[
                       </Button>
                     ) : (
                       <div className="flex items-center rounded-lg border border-line-strong bg-surface">
-                        <button type="button" className="grid size-10 place-items-center" onClick={() => setN(p.id, n - 1)} aria-label="Una menos">
+                        <button type="button" className="grid size-11 place-items-center" onClick={() => setN(p.id, n - 1)} aria-label="Una menos">
                           <Minus className="size-4" />
                         </button>
                         <span className="tabular w-8 text-center text-sm font-bold">{n}</span>
-                        <button type="button" className="grid size-10 place-items-center" onClick={() => setN(p.id, n + 1)} aria-label="Una más">
+                        <button type="button" className="grid size-11 place-items-center" onClick={() => setN(p.id, n + 1)} aria-label="Una más">
                           <Plus className="size-4" />
                         </button>
                       </div>

@@ -211,7 +211,7 @@ export default function Inventory({ params }: { params: URLSearchParams }) {
           {query && (
             <button
               type="button"
-              className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-2"
+              className="absolute top-1/2 right-0.5 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-2"
               onClick={() => setQuery('')}
               aria-label="Borrar búsqueda"
             >
@@ -258,7 +258,7 @@ export default function Inventory({ params }: { params: URLSearchParams }) {
         <Select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="h-10 w-auto min-w-44 rounded-full"
+          className="h-11 w-auto min-w-44 rounded-full"
           aria-label="Filtrar por categoría"
         >
           <option value="all">Todas las categorías</option>

@@ -44,7 +44,7 @@ test.describe('Cotización de listas de útiles', () => {
 
     // Cotizar no vende: el stock sigue igual. Y con el agotado en la lista, cobrar se bloquea
     await page.getByRole('button', { name: /^Cobrar/ }).click()
-    await expect(page.getByText(/No hay stock suficiente de "Compás metálico"/)).toBeVisible()
+    await expect(page.getByText(/"Compás metálico" está agotado\. Quítalo de la venta para cobrar/)).toBeVisible()
 
     // El apoderado compra lo que hay: se quita el agotado y se cobra (la regla a $0 no entra a la venta)
     await page.getByRole('button', { name: 'Eliminar Compás metálico de la venta' }).click()

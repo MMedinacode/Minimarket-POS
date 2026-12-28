@@ -74,7 +74,7 @@ export default function Setup({ onDone, onlyPin }: { onDone: () => void; onlyPin
               <button
                 type="button"
                 onClick={() => setStep(step === 'pin' ? 'welcome' : step === 'name' ? 'pin' : 'name')}
-                className="flex items-center gap-1 font-semibold text-muted hover:text-fg"
+                className="flex h-11 items-center gap-1 pr-3 font-semibold text-muted hover:text-fg"
               >
                 <ArrowLeft className="size-5" /> Atrás
               </button>
@@ -153,7 +153,7 @@ export default function Setup({ onDone, onlyPin }: { onDone: () => void; onlyPin
               <button
                 type="button"
                 onClick={() => setShow((s) => !s)}
-                className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-2"
+                className="absolute top-1/2 right-0.5 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-2"
                 aria-label={show ? 'Ocultar clave' : 'Mostrar clave'}
               >
                 {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}

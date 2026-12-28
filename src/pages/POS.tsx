@@ -143,7 +143,7 @@ export default function POS() {
     (p: Product, addAnyway: () => void) =>
       toast.error(
         p.stock <= 0 ? `"${p.name}" está agotado` : `Solo quedan ${formatQty(p.stock, p.unit)} de "${p.name}"`,
-        { action: { label: 'Cotizar igual', onClick: addAnyway }, duration: 7000 },
+        { action: { label: 'Cotizar igual', onClick: addAnyway }, duration: 10_000 },
       ),
     [toast],
   )
@@ -192,9 +192,9 @@ export default function POS() {
       beepError()
       toast.error(
         <span>
-          El código <strong className="font-mono">{code}</strong> no está registrado
+          El código <strong className="font-mono">{code}</strong> no está en tus productos
         </span>,
-        { action: { label: 'Crear producto', onClick: () => setCreateFor(code) }, duration: 7000 },
+        { action: { label: 'Crear producto', onClick: () => setCreateFor(code) }, duration: 10_000 },
       )
     },
     [byCode, addToCart, toast],
@@ -261,7 +261,11 @@ export default function POS() {
       const short = toSell.find((l) => l.qty > l.product.stock)
       if (short) {
         beepError()
-        toast.error(`No hay stock suficiente de "${short.product.name}". Quítalo o baja la cantidad para cobrar.`)
+        toast.error(
+          short.product.stock <= 0
+            ? `"${short.product.name}" está agotado. Quítalo de la venta para cobrar.`
+            : `Solo quedan ${formatQty(short.product.stock, short.product.unit)} de "${short.product.name}". Baja la cantidad para cobrar.`,
+        )
         return
       }
     }
@@ -397,7 +401,7 @@ export default function POS() {
                     </button>
                   </div>
                   <div className="mt-1 flex items-center gap-3">
-                  <p className="tabular min-w-0 flex-1 text-xs text-subtle">
+                  <p className="tabular min-w-0 flex-1 text-[0.75rem]/4 text-subtle">
                     {p.price === 0 ? 'Solo para la cotización' : `${formatCLP(p.price)}${p.unit === 'kg' ? ' /kg' : ' c/u'}`}
                   </p>
                   <div className="flex items-center rounded-xl border border-line-strong">
@@ -422,7 +426,7 @@ export default function POS() {
                   <p className="tabular w-20 text-right text-sm font-bold">{p.price === 0 ? 'No lo tenemos' : formatCLP(subtotal)}</p>
                   </div>
                   {!settings.allowNegativeStock && qty > p.stock && (
-                    <p className="mt-1 text-xs font-semibold text-danger-ink">
+                    <p className="mt-1 text-[0.75rem]/4 font-semibold text-danger-ink">
                       {p.stock <= 0 ? 'Agotado' : `Solo quedan ${formatQty(p.stock, p.unit)}`}: sirve para cotizar, no para cobrar
                     </p>
                   )}
@@ -535,7 +539,7 @@ export default function POS() {
             {query ? (
               <button
                 type="button"
-                className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-2"
+                className="absolute top-1/2 right-0.5 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-2"
                 onClick={() => setQuery('')}
                 aria-label="Limpiar búsqueda"
               >
@@ -644,7 +648,7 @@ export default function POS() {
                       </span>
                     )}
                     <p className="line-clamp-2 text-sm leading-snug font-semibold">{p.name}</p>
-                    <div className="mt-2 flex items-end justify-between gap-1">
+                    <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-1">
                       <p className="tabular text-lg font-extrabold">
                         {formatCLP(p.price)}
                         {p.unit === 'kg' && <span className="text-xs font-semibold text-subtle">/kg</span>}
@@ -656,7 +660,7 @@ export default function POS() {
                         )}
                       >
                         {(out || low || soon) && <AlertTriangle className="size-3" />}
-                        {out ? 'Agotado' : formatQty(p.stock, p.unit)}
+                        {out ? 'Agotado' : `Quedan ${formatQty(p.stock, p.unit)}`}
                       </span>
                     </div>
                   </button>
@@ -686,7 +690,7 @@ export default function POS() {
             <span className="relative">
               <ShoppingCart className="size-6" />
               {itemCount > 0 && (
-                <span className="tabular absolute -top-2 -right-2.5 grid min-w-5 place-items-center rounded-full bg-on-brand px-1 text-[0.7rem] font-bold text-brand">
+                <span className="tabular absolute -top-2 -right-2.5 grid min-w-5 place-items-center rounded-full bg-on-brand px-1 text-[0.75rem] font-bold text-brand">
                   {lines.length}
                 </span>
               )}

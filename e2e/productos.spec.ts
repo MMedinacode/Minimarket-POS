@@ -27,6 +27,20 @@ test.describe('Productos', () => {
     await expect(page.getByText('Todavía no tienes productos')).toBeVisible()
   })
 
+  test('si el error está dentro de "Más opciones" cerrado, lo abre y lo muestra', async ({ page }) => {
+    await crearCaja(page)
+    await irA(page, 'Productos')
+    await page.getByRole('button', { name: 'Agregar el primero' }).click()
+    const form = page.getByRole('dialog', { name: 'Agregar producto' })
+    await form.getByLabel('¿Cómo se llama?').fill('Pan Hallulla')
+    await form.getByLabel('¿A cuánto lo vendes?').fill('200')
+    await form.locator('summary').click()
+    await form.locator('details input').first().fill('abc')
+    await form.locator('summary').click()
+    await form.getByRole('button', { name: 'Guardar' }).click()
+    await expect(form.getByRole('alert')).toBeInViewport()
+  })
+
   test('buscar un producto en la lista', async ({ page }) => {
     await crearCaja(page)
     await agregarProducto(page, { nombre: 'Leche Entera', precio: 1100, cuantos: '12' })

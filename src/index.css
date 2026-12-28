@@ -6,6 +6,10 @@
 /* Colores semánticos: cada utilidad (bg-surface, text-muted...) apunta a una
    variable que cambia sola entre modo claro y oscuro. */
 @theme inline {
+  /* La letra más chica de la caja: 14 px (los 12 px de Tailwind no se leen bien a los 50-60 años) */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);

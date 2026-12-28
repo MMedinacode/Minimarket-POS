@@ -107,6 +107,15 @@ function ProductFormInner({ onClose, product, initialBarcode, onSaved, onAdjust 
     return { auto, now }
   }, [product, effectiveCategory, rotation, unit, settings, v, minStock, warnStock])
 
+  // Muestra el primer error aunque esté más abajo o dentro de "Más opciones" cerrado
+  // (si no, parecía que "Guardar" no hacía nada)
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    const first = formRef.current?.querySelector('[role=alert]')
+    first?.closest('details')?.setAttribute('open', '')
+    first?.scrollIntoView({ block: 'center' })
+  }, [errors])
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const errs: Record<string, string> = {}
@@ -184,7 +193,7 @@ function ProductFormInner({ onClose, product, initialBarcode, onSaved, onAdjust 
         </>
       }
     >
-      <form id="product-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
+      <form ref={formRef} id="product-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
         <Field label="¿Cómo se llama?" htmlFor="pf-name" error={errors.name} className="sm:col-span-2">
           <Input
             id="pf-name"
@@ -265,7 +274,7 @@ function ProductFormInner({ onClose, product, initialBarcode, onSaved, onAdjust 
                 ¿No trae código?{' '}
                 <button
                   type="button"
-                  className="font-semibold text-brand-ink underline"
+                  className="inline-flex min-h-11 items-center font-semibold text-brand-ink underline"
                   onClick={() => setBarcode(nextInternalCode(products.map((p) => p.barcode)))}
                 >
                   Crear uno
@@ -370,7 +379,7 @@ function ProductFormInner({ onClose, product, initialBarcode, onSaved, onAdjust 
                 suggested && suggested !== rotation ? (
                   <span>
                     Según las ventas, este producto {ROTATION_LABEL[suggested].toLowerCase()}.{' '}
-                    <button type="button" className="font-semibold text-brand-ink underline" onClick={() => setRotation(suggested)}>
+                    <button type="button" className="inline-flex min-h-11 items-center font-semibold text-brand-ink underline" onClick={() => setRotation(suggested)}>
                       Cambiar a “{ROTATION_LABEL[suggested]}”
                     </button>
                   </span>

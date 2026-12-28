@@ -115,7 +115,7 @@ export default function Login({ businessName, onSuccess, onForgot }: Props) {
           <button
             type="button"
             onClick={() => setShow((s) => !s)}
-            className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-2 hover:text-fg"
+            className="absolute top-1/2 right-0.5 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-2 hover:text-fg"
             aria-label={show ? 'Ocultar clave' : 'Mostrar clave'}
           >
             {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}

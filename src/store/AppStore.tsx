@@ -430,7 +430,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       engine = new SyncEngine(new SupabaseRemote(client, user.id), new IdbSyncStorage(user.id), (f) =>
         f.type === 'guardar-local'
           ? toast.error('Este equipo no pudo guardar el último cambio. Descarga un respaldo en Excel y escríbenos.', { duration: 30_000 })
-          : toast.error(`Un cambio no se pudo guardar en la nube (${f.type}). Escríbenos por WhatsApp: ${f.error}`, { duration: 30_000 }),
+          : toast.error(`Un cambio no se pudo guardar en tu cuenta. Sácale una foto a este aviso y mándanosla por WhatsApp: ${f.type}, ${f.error}`, { duration: 30_000 }),
       )
       engineRef.current = engine
       let firstSync = true

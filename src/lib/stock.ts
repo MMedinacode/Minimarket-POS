@@ -1,5 +1,5 @@
 import type { Product, Rotation, Sale, Settings, StockStatus, Unit } from '../types'
-import { formatQty, normalizeText } from './utils'
+import { formatQty, normalizeText, since as onlySince } from './utils'
 
 /** Días de historial usados para medir qué tan rápido se vende cada producto */
 const VELOCITY_WINDOW_DAYS = 14
@@ -11,7 +11,7 @@ const VELOCITY_WINDOW_DAYS = 14
 export function buildVelocityMap(sales: Sale[], now: Date = new Date(), days = VELOCITY_WINDOW_DAYS): Map<string, number> {
   const since = now.getTime() - days * 86_400_000
   const totals = new Map<string, number>()
-  for (const sale of sales) {
+  for (const sale of onlySince(sales, new Date(since))) {
     if (sale.voided) continue
     const t = new Date(sale.date).getTime()
     if (t < since || t > now.getTime()) continue

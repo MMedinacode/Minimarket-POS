@@ -59,7 +59,7 @@ export default function ExcelPage() {
 
   const readFile = async (file: File) => {
     if (!/\.(xlsx|xlsm|xls|csv|ods)$/i.test(file.name)) {
-      toast.error('El archivo debe ser Excel (.xlsx, .xls) o .csv')
+      toast.error('Ese archivo no es un Excel. Elige uno que termine en .xlsx, .xls o .csv')
       return
     }
     setLoading(true)
@@ -93,7 +93,7 @@ export default function ExcelPage() {
       toast.success(`Descargado: ${name}`)
     } catch (err) {
       console.error(err)
-      toast.error('No se pudo generar el Excel')
+      toast.error('No se pudo hacer el Excel. Inténtalo de nuevo.')
     } finally {
       setExporting(false)
     }
@@ -105,7 +105,7 @@ export default function ExcelPage() {
       downloadTemplate()
     } catch (err) {
       console.error(err)
-      toast.error('No se pudo descargar la planilla de ejemplo')
+      toast.error('No se pudo descargar la planilla de ejemplo. Revisa tu internet e inténtalo de nuevo.')
     }
   }
 
@@ -149,7 +149,7 @@ export default function ExcelPage() {
               <a
                 href={`${import.meta.env.BASE_URL}ejemplo-inventario.xlsx`}
                 download
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg"
+                className="inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg"
               >
                 <FileSpreadsheet className="size-4" /> Excel de ejemplo (68 productos)
               </a>
@@ -520,7 +520,7 @@ function SheetViewer() {
                 setPage(0)
               }}
               placeholder="Buscar en la hoja…"
-              className="h-9 pl-9 text-sm"
+              className="h-11 pl-9 text-sm"
               aria-label="Buscar en la hoja"
             />
           </div>
@@ -601,7 +601,7 @@ function SheetViewer() {
                 setPage(0)
               }}
               className={cn(
-                'flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors',
+                'flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors',
                 active === i ? 'bg-brand-soft text-brand-ink' : 'text-muted hover:bg-surface-2',
               )}
             >

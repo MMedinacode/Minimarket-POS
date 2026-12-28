@@ -43,7 +43,7 @@ export function SyncBadge() {
       onClick={() => navigate('cuenta')}
       title={title}
       aria-label={`${label}. ${title}`}
-      className={cn('flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap', tone)}
+      className={cn('flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap', tone)}
     >
       <Icon className={cn('size-4 shrink-0', Icon === RefreshCw && 'animate-spin')} />
       {label}

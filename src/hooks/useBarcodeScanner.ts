@@ -55,7 +55,9 @@ export function useBarcodeScanner({ onScan, enabled = true, minLength = 4, maxAv
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return
-      const now = performance.now()
+      // La hora en que salió la tecla, no la hora en que se procesa: si el equipo se traba en medio de un
+      // escaneo, con performance.now() parecía una pausa y se perdían los primeros dígitos
+      const now = e.timeStamp
 
       if (e.key === 'Enter' || e.key === 'Tab') {
         const last = times[times.length - 1] ?? 0

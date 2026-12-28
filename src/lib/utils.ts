@@ -119,6 +119,15 @@ export function dayKey(d: Date | string | number = new Date()): string {
   return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`
 }
 
+/**
+ * Descarta rápido lo anterior a `from` comparando el texto de la fecha (convertir a Date todo el historial
+ * en cada cálculo pesaba más con cada mes de uso). Deja un día de margen: quien la use igual filtra la hora exacta.
+ */
+export function since<T extends { date: string }>(list: T[], from: Date): T[] {
+  const cut = addDays(from, -1).toISOString()
+  return list.filter((x) => x.date >= cut)
+}
+
 /** "2026-09-23" → Date a medianoche local */
 export function parseDayKey(key: string): Date {
   const [y, m, d] = key.split('-').map(Number)

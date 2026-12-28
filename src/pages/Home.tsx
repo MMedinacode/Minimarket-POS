@@ -7,7 +7,7 @@ import { OrderModal } from '../components/OrderModal'
 import { navigate } from '../hooks/useHashRoute'
 import { soldWithoutCost, summarizeDay } from '../lib/analytics'
 import { isAlert, isWarning } from '../lib/stock'
-import { addDays, cn, formatCLP, formatDateLong, parseDayKey } from '../lib/utils'
+import { addDays, cn, formatCLP, formatDateLong, parseDayKey, since } from '../lib/utils'
 import { useCloud, useData, useDerived } from '../store/AppStore'
 import { useToday } from '../hooks/useToday'
 
@@ -20,11 +20,12 @@ export default function Home() {
   const [orderOpen, setOrderOpen] = useState(false)
 
   const today = useToday()
-  const day = useMemo(() => summarizeDay(sales, expenses, today), [sales, expenses, today])
+  const recent = useMemo(() => since(sales, parseDayKey(today)), [sales, today])
+  const day = useMemo(() => summarizeDay(recent, expenses, today), [recent, expenses, today])
   const noCost = useMemo(() => {
     const from = parseDayKey(today)
-    return soldWithoutCost(sales, from, new Date(addDays(from, 1).getTime() - 1))
-  }, [sales, today])
+    return soldWithoutCost(recent, from, new Date(addDays(from, 1).getTime() - 1))
+  }, [recent, today])
   // Rojo: hay que pedir ya · Amarillo: pedir pronto
   const { running, soon } = useMemo(() => {
     const all = [...stockInfo.values()]

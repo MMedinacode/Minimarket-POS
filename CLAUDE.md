@@ -21,8 +21,8 @@ todos los días. Por eso:
 
 ```bash
 npm run dev       # http://localhost:5173
-npm test          # 119 tests (incluye SQL real en PGlite, sin Docker)
-npm run test:e2e  # 40 pruebas de punta a punta con Playwright en Edge (sin descargar navegadores; la de sin internet solo corre con :build)
+npm test          # 120 tests (incluye SQL real en PGlite, sin Docker)
+npm run test:e2e  # 42 pruebas de punta a punta con Playwright en Edge (sin descargar navegadores; la de sin internet solo corre con :build)
 npm run test:e2e:build   # las mismas contra la versión compilada (con CSP), en .e2e-dist/
 npm run build     # tsc -b + vite build (+ service worker PWA)
 npm run deploy    # build + publica dist/ en la rama gh-pages
@@ -39,7 +39,8 @@ computador) → commit → `git push` → `npm run deploy` → abrir el link pú
 
 React 19 + Vite 8 + TypeScript 7 (estricto) + Tailwind v4 (tokens de color en `src/index.css`,
 modo oscuro con clase `.dark`). Navegación por hash (`src/hooks/useHashRoute.ts`), pantallas en
-`src/pages/` cargadas con `React.lazy`. Sin backend propio: todo corre en el navegador.
+`src/pages/`: las 5 secciones diarias van incluidas y solo Reportes, Excel, Ajustes, Cuenta y Ayuda usan `React.lazy`
+(con lazy, React espera 300 ms antes de cambiar el "Cargando" por la pantalla). Sin backend propio: todo corre en el navegador.
 
 - `src/store/reducer.ts` — **única** forma de cambiar datos. Cada acción describe lo que PASÓ
   (`registerSale`, `adjustStock`…), nunca el resultado. Es idempotente (aplicar dos veces no descuenta doble).
@@ -95,6 +96,11 @@ modo oscuro con clase `.dark`). Navegación por hash (`src/hooks/useHashRoute.ts
   Se descarga el Excel y se importa en `sheets.new` (Más → Excel y respaldo). El Excel trae hojas "Por categoria" y "Por proveedor".
 - `src/lib/backup.ts` + `components/BackupReminder.tsx` — sin cuenta, Inicio recuerda cada 7 días descargar
   el Excel (se marca también al exportar desde Excel y respaldo). Con cuenta no aparece.
+
+- `since(lista, desde)` (`src/lib/utils.ts`): descarta de una pasada lo anterior comparando el texto de la fecha. Usarlo antes de
+  cualquier cálculo por período; convertir a `Date` todo el historial pesa más con cada mes de uso.
+- Letra mínima 14 px: `--text-xs` está redefinido en `src/index.css` (Tailwind trae 12). El carrito de Vender conserva 12 px a propósito
+  hasta las visitas de enero.
 
 ## Reglas que no se deben romper
 
@@ -153,6 +159,8 @@ modo oscuro con clase `.dark`). Navegación por hash (`src/hooks/useHashRoute.ts
   si se cortaba la red antes de recargar, "Vender" mostraba "Algo falló" (`e2e/sin-internet.spec.ts`, solo con `test:e2e:build`).
   No choca con `registerType: 'prompt'`: la versión nueva sigue esperando a "Actualizar" (skipWaiting solo por mensaje).
 
+- Lector de códigos (`useBarcodeScanner`): medir con `e.timeStamp`, nunca con `performance.now()`. Si el equipo se traba en medio de
+  un escaneo, se perdían los primeros dígitos (`e2e/recibir.spec.ts`).
 - Tailwind v4: hijos de `.grid` tienen `min-width: 0` global (si no, tablas/gráficos estiran la página en celular).
 - `max-width` no funciona en celdas `<td>`: limitar un `<div>` interno.
 - En el panel del navegador, medir el ancho recargando cada ruta (el viewport emulado no se achica al navegar)

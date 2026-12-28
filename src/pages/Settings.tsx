@@ -37,7 +37,7 @@ function BusinessCard() {
     <Card>
       <CardHeader icon={<Store />} title="Nombre del negocio" />
       <form onSubmit={submit} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:p-5">
-        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Nombre del negocio" className="h-12 flex-1 text-base" />
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Nombre del negocio" className="h-12 text-base sm:flex-1" />
         <Button type="submit" variant="primary" size="lg" disabled={!name.trim() || name.trim() === settings.businessName}>
           <Save /> Guardar
         </Button>
@@ -132,7 +132,7 @@ function AlertsCard() {
       const red = v.red.trim() ? parseQty(v.red, g.unit) : null
       const yellow = v.yellow.trim() ? parseQty(v.yellow, g.unit) : null
       if ((v.red.trim() && (red === null || red < 0)) || (v.yellow.trim() && (yellow === null || yellow < 0))) {
-        return toast.error(`Revisa los números de ${g.category}`)
+        return toast.error(`En ${g.category} hay algo que no es un número. Corrígelo o déjalo vacío.`)
       }
       const r = red ?? (yellow !== null ? (g.unit === 'kg' ? yellow / 2 : Math.floor(yellow / 2)) : auto.red)
       const y = yellow ?? r * 2
@@ -232,7 +232,7 @@ function AdvancedCard() {
     e.preventDefault()
     const c = Number(coverage.replace(',', '.'))
     const s = Number(slow)
-    if (!coverage.trim() || !Number.isFinite(c) || c < 0 || !Number.isInteger(s) || s < 1) return toast.error('Revisa los números')
+    if (!coverage.trim() || !Number.isFinite(c) || c < 0 || !Number.isInteger(s) || s < 1) return toast.error('Escribe solo números. Los días sin ventas deben ser 1 o más.')
     actions.updateSettings({ coverageDays: c, slowMoverDays: s, allowNegativeStock: allowNegative })
     toast.success('Opciones guardadas')
   }

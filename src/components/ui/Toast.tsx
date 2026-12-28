@@ -43,7 +43,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       (message, opts) => {
         const id = ++counter.current
         setItems((list) => [...list.slice(-3), { id, kind, message, action: opts?.action }])
-        setTimeout(() => dismiss(id), opts?.duration ?? (kind === 'error' ? 5000 : 3200))
+        setTimeout(() => dismiss(id), opts?.duration ?? (kind === 'error' ? 8000 : 4500))
       },
     [dismiss],
   )
@@ -67,14 +67,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             return (
               <div
                 key={t.id}
-                className="pointer-events-auto flex w-full max-w-md animate-pop-in items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 shadow-xl"
+                className="pointer-events-auto flex w-full max-w-md animate-pop-in flex-wrap items-center gap-x-3 rounded-2xl border border-line bg-surface py-1.5 pr-1.5 pl-4 shadow-xl"
               >
                 <Icon className={cn('size-5 shrink-0', STYLES[t.kind])} />
-                <div className="min-w-0 flex-1 text-sm font-medium">{t.message}</div>
+                <div className="min-w-0 flex-1 py-1.5 text-base leading-snug font-medium">{t.message}</div>
                 {t.action && (
                   <button
                     type="button"
-                    className="rounded-lg px-2 py-1 text-sm font-bold text-brand-ink hover:bg-surface-2"
+                    className="order-last mr-2.5 mb-1.5 h-11 w-full rounded-xl bg-brand-soft px-4 font-bold text-brand-ink hover:brightness-95"
                     onClick={() => {
                       t.action!.onClick()
                       dismiss(t.id)
@@ -86,10 +86,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   aria-label="Cerrar aviso"
-                  className="rounded-lg p-1 text-subtle hover:bg-surface-2 hover:text-fg"
+                  className="grid size-11 shrink-0 place-items-center rounded-lg text-subtle hover:bg-surface-2 hover:text-fg"
                   onClick={() => dismiss(t.id)}
                 >
-                  <X className="size-4" />
+                  <X className="size-5" />
                 </button>
               </div>
             )

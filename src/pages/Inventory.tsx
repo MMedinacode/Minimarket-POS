@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Boxes, FileSpreadsheet, MoreHorizontal, PackagePlus, Plus, Search, Sparkles, Tag, TrendingUp, Truck, X } from 'lucide-react'
 import { AutoClassifyModal } from '../components/AutoClassifyModal'
 import { LabelsModal } from '../components/LabelsModal'
@@ -33,6 +33,8 @@ export default function Inventory({ params }: { params: URLSearchParams }) {
 
   const initialFilter = params.get('filtro')
   const [query, setQuery] = useState('')
+  // La letra aparece al tiro aunque la lista todavía se esté filtrando (celulares lentos)
+  const search = useDeferredValue(query)
   const [category, setCategory] = useState('all')
   const [filter, setFilter] = useState<Filter>(
     (FILTERS_FROM_URL as string[]).includes(initialFilter ?? '') ? (initialFilter as Filter) : 'todos',
@@ -129,21 +131,26 @@ export default function Inventory({ params }: { params: URLSearchParams }) {
     return { acabando, pronto, agotado }
   }, [stockInfo])
 
+  // Ordenados y listos para buscar: se hace una vez, no en cada letra
+  const searchable = useMemo(
+    () =>
+      [...products]
+        .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+        .map((p) => ({ p, hay: normalizeText(`${p.name} ${p.barcode} ${p.category} ${p.supplier ?? ''}`) })),
+    [products],
+  )
+
   const rows = useMemo(() => {
-    const words = normalizeText(query).split(/\s+/).filter(Boolean)
-    const list = products.filter((p) => {
+    const words = normalizeText(search).split(/\s+/).filter(Boolean)
+    const list = searchable.filter(({ p, hay }) => {
       if (category !== 'all' && p.category !== category) return false
       const st = stockInfo.get(p.id)?.status
       if (filter === 'acabando' && !(st && isAlert(st))) return false
       if (filter === 'pronto' && !(st && isWarning(st))) return false
       if (filter === 'agotado' && st !== 'agotado') return false
       if (filter === 'lentos' && !slowIds?.has(p.id)) return false
-      if (words.length) {
-        const hay = normalizeText(`${p.name} ${p.barcode} ${p.category} ${p.supplier ?? ''}`)
-        if (!words.every((w) => hay.includes(w))) return false
-      }
-      return true
-    })
+      return words.every((w) => hay.includes(w))
+    }).map(({ p }) => p)
     if (filter === 'acabando' || filter === 'pronto') {
       // Lo más urgente primero: agotados y los que tienen menos respecto a su aviso
       const urgency = (p: Product) => {
@@ -152,8 +159,8 @@ export default function Inventory({ params }: { params: URLSearchParams }) {
       }
       return list.sort((a, b) => urgency(a) - urgency(b))
     }
-    return list.sort((a, b) => a.name.localeCompare(b.name, 'es'))
-  }, [products, query, category, filter, stockInfo, slowIds])
+    return list
+  }, [searchable, search, category, filter, stockInfo, slowIds])
 
   const shown = rows.slice(0, limit)
   const receivedUnits = received.reduce((a, r) => a + r.qty, 0)
@@ -204,7 +211,7 @@ export default function Inventory({ params }: { params: URLSearchParams }) {
           {query && (
             <button
               type="button"
-              className="absolute top-1/2 right-2 grid size-10 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-2"
+              className="absolute top-1/2 right-0.5 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-2"
               onClick={() => setQuery('')}
               aria-label="Borrar búsqueda"
             >
@@ -251,7 +258,7 @@ export default function Inventory({ params }: { params: URLSearchParams }) {
         <Select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="h-10 w-auto min-w-44 rounded-full"
+          className="h-11 w-auto min-w-44 rounded-full"
           aria-label="Filtrar por categoría"
         >
           <option value="all">Todas las categorías</option>

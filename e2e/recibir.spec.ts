@@ -48,4 +48,18 @@ test.describe('Llegó mercadería', () => {
     await page.getByRole('button', { name: 'Llegó mercadería' }).click()
     await expect(page.getByRole('button', { name: '1', exact: true })).toHaveAttribute('aria-pressed', 'true')
   })
+
+  test('si el equipo se traba en medio de un escaneo, el código llega completo', async ({ page }) => {
+    await crearCaja(page)
+    await irA(page, 'Vender')
+    // Las teclas salen de la pistola juntas, pero la caja recién las procesa después de una pausa de 200 ms
+    await page.evaluate((codigo) => {
+      const teclas = [...codigo, 'Enter'].map((key) => new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+      teclas.forEach((t, i) => {
+        if (i === 5) for (const fin = performance.now() + 200; performance.now() < fin; );
+        document.body.dispatchEvent(t)
+      })
+    }, CODIGO)
+    await expect(page.getByText(`El código ${CODIGO} no está en tus productos`)).toBeVisible()
+  })
 })

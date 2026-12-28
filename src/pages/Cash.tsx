@@ -6,14 +6,14 @@ import { ConfirmDialog } from '../components/ui/Modal'
 import { Badge, Button, Card, CardHeader, EmptyState } from '../components/ui/primitives'
 import { useToast } from '../components/ui/Toast'
 import { daySummaryText, summarizeDay } from '../lib/analytics'
-import { addDays, cn, dayKey, formatCLP, formatDateLong, formatQty, formatTime, lineTotal, parseDayKey } from '../lib/utils'
+import { addDays, cn, dayKey, formatCLP, formatDateLong, formatQty, formatTime, lineTotal, parseDayKey, since } from '../lib/utils'
 import { useActions, useData } from '../store/AppStore'
 import { ALL_PAYMENT_METHODS, type Sale } from '../types'
 import { useToday } from '../hooks/useToday'
 
 /** Caja del día: cuánto se vendió, cuánto se gastó y cuánto debería haber en el cajón */
 export default function Cash() {
-  const { sales, expenses, settings } = useData()
+  const { sales: allSales, expenses, settings } = useData()
   const actions = useActions()
   const toast = useToast()
   const todayKey = useToday()
@@ -26,6 +26,7 @@ export default function Cash() {
   }
   const isToday = day === todayKey
 
+  const sales = useMemo(() => since(allSales, parseDayKey(day)), [allSales, day])
   const summary = useMemo(() => summarizeDay(sales, expenses, day), [sales, expenses, day])
   const daySales = useMemo(() => sales.filter((s) => dayKey(s.date) === day).sort((a, b) => b.date.localeCompare(a.date)), [sales, day])
   const dayExpenses = useMemo(() => expenses.filter((e) => dayKey(e.date) === day).sort((a, b) => b.date.localeCompare(a.date)), [expenses, day])

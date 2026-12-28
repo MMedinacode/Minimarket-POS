@@ -9,17 +9,18 @@ import { useHashRoute } from './hooks/useHashRoute'
 import { useAppearance } from './hooks/useTheme'
 import { endSession, forgetPassword, hasPassword, hasValidSession } from './lib/auth'
 import { takeSupportTokenFromUrl } from './lib/support'
+import Cash from './pages/Cash'
+import Home from './pages/Home'
+import Inventory from './pages/Inventory'
 import Login from './pages/Login'
+import More from './pages/More'
+import POS from './pages/POS'
 import Setup from './pages/Setup'
 import SupportLink from './pages/SupportLink'
 import { AppStoreProvider, useData } from './store/AppStore'
 
-// Cada pantalla se descarga solo cuando se abre (la app carga más rápido)
-const Home = lazy(() => import('./pages/Home'))
-const POS = lazy(() => import('./pages/POS'))
-const Inventory = lazy(() => import('./pages/Inventory'))
-const Cash = lazy(() => import('./pages/Cash'))
-const More = lazy(() => import('./pages/More'))
+// Las 5 secciones de todos los días van incluidas (pesan poco): con lazy, React muestra "Cargando" y
+// espera 300 ms antes de cambiarlo por la pantalla. Solo lo pesado o poco usado se descarga al abrirlo.
 const Reports = lazy(() => import('./pages/Reports'))
 const ExcelPage = lazy(() => import('./pages/ExcelPage'))
 const SettingsPage = lazy(() => import('./pages/Settings'))

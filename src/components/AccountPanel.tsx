@@ -141,10 +141,10 @@ export function AccountPanel({
             <button
               type="button"
               onClick={() => setShow((s) => !s)}
-              className="absolute top-1/2 right-1.5 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-2"
+              className="absolute top-1/2 right-0 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-subtle hover:bg-surface-2"
               aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}
             >
-              {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
             </button>
           </div>
         </Field>
@@ -168,7 +168,7 @@ export function AccountPanel({
       </Button>
 
       {view === 'login' && (
-        <button type="button" className="w-full text-center text-sm font-semibold text-muted hover:text-fg" onClick={() => setView('reset')}>
+        <button type="button" className="min-h-11 w-full text-center font-semibold text-muted hover:text-fg" onClick={() => setView('reset')}>
           ¿Olvidaste tu contraseña?
         </button>
       )}

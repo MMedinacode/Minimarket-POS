@@ -305,3 +305,11 @@ src/
 - Si dos equipos venden el último producto estando ambos sin internet, al sincronizar el stock
   queda en 0 (no negativo) salvo que actives "Dejar vender aunque la caja diga que no hay".
 - Es un sistema de caja e inventario interno: no emite boletas del SII.
+
+---
+
+## 10. Derechos de uso
+
+© 2026 Matías Medina. **Todos los derechos reservados.** El código está a la vista como parte de mi portafolio,
+pero no es de código abierto: para usarlo, copiarlo o venderlo se necesita mi autorización por escrito.
+El detalle está en [`LICENSE`](LICENSE).
